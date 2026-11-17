@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/charts/loader.js"></script>
+<style id="pageStyle">@page{size:A4 landscape;margin:12mm 10mm}</style>
+<style>
+/* ===== Design tokens (ตามภาพอ้างอิง) ===== */
+:root{
+  --navy:#2A3C76; --navy2:#34498C; --coral:#FE696E; --peri:#89A0CF; --bg:#F1F2F6;
+  --card:#fff; --ink:#1F2A4D; --mut:#8A93AE; --line:#E6E9F2; --soft:#F4F5F9;
+  --ok:#22A877; --okbg:#E2F6EE; --warn:#D98A1F; --warnbg:#FFF3E0; --bad:#F2545B; --badbg:#FFE9EA; --infobg:#E8EDF8;
+  --lv1:#5BBF9A; --lv2:#F2C14E; --lv3:#F7934C; --lv4:#FE696E;
+  --r:20px; --sh:0 10px 30px rgba(42,60,118,.08); --sh2:0 4px 14px rgba(42,60,118,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Sarabun',sans-serif;font-size:16.5px;font-weight:400;line-height:1.5}
+/* หัวข้อ/ปุ่ม/ป้าย = Prompt • เนื้อหา/ฟอร์ม = Sarabun (ฟอนต์สารบรรณ) */
+.brand .t1,.pg h1,.card h2,.card h3,.secH h2,.secH .no,.mhead h2,.btn,nav#nav button,.seg button,.badge,.pill,.li .t,.stat .n,.kend .kv2,
+.tk-top h3,.tk-bot .big,.conf h3,.kno,.dot,.legend b,details.filters summary,th,.rtype b,.ai h4,.paper h1{font-family:'Prompt',sans-serif}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hidden{display:none!important}
+
+/* ===== Header ===== */
+.hdr{position:relative;overflow:hidden;background:var(--navy);color:#fff;padding:18px 20px 70px;border-radius:0 0 30px 30px}
+.hdr:before,.hdr:after{content:'';position:absolute;border-radius:50%;background:var(--peri);opacity:.14}
+.hdr:before{width:260px;height:260px;right:-70px;top:-120px}
+.hdr:after{width:160px;height:160px;left:-60px;bottom:-90px}
+.hdr .in{position:relative;z-index:1;max-width:1100px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:44px;height:44px;border-radius:14px;background:var(--coral);display:grid;place-items:center;box-shadow:0 6px 16px rgba(254,105,110,.35)}
+.logo svg{width:24px;height:24px;stroke:#fff}
+.brand .t1{font-weight:600;font-size:17px;line-height:1.2}.brand .t2{font-size:13.5px;opacity:.75}
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);padding:5px 6px 5px 5px;border-radius:999px}
+.who .av{width:30px;height:30px;border-radius:50%;background:var(--coral);display:grid;place-items:center;font-weight:600;font-size:13px}
+.who .nm{font-size:12.5px;line-height:1.15;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who .nm small{opacity:.7;display:block}
+.who button{border:0;background:rgba(255,255,255,.16);color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.who button svg{width:16px;height:16px}
+.pg{margin-top:22px}.pg h1{margin:0;font-size:26px;font-weight:600}.pg p{margin:4px 0 0;opacity:.8;font-size:15px}
+
+/* ===== Navigation: bottom tab bar (mobile) / floating pill (desktop) ===== */
+nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;display:flex;justify-content:space-around;
+  padding:8px 6px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(42,60,118,.08);border-radius:22px 22px 0 0}
+nav#nav button{flex:1;min-width:0;border:0;background:none;font-size:11.5px;white-space:nowrap;color:#B3BACF;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0;cursor:pointer;position:relative}
+nav#nav button.on{color:var(--navy);font-weight:500}
+nav#nav .lg{display:none}
+@media(min-width:900px){nav#nav .lg{display:inline}nav#nav .sm{display:none}}
+nav#nav button.on:before{content:'';position:absolute;top:-8px;width:26px;height:3px;border-radius:3px;background:var(--coral)}
+main{max-width:1100px;margin:-46px auto 0;padding:0 14px 110px;position:relative;z-index:2}
+@media(min-width:900px){
+  nav#nav{position:sticky;top:12px;bottom:auto;max-width:960px;margin:-26px auto 0;border-radius:999px;padding:6px;box-shadow:var(--sh)}
+  nav#nav button{flex-direction:row;justify-content:center;gap:8px;font-size:14.5px;padding:10px 0;border-radius:999px}
+  nav#nav button.on{background:var(--navy);color:#fff}
+  nav#nav button.on:before{display:none}
+  main{margin-top:18px;padding-bottom:40px}
+  .hdr{padding-bottom:56px}
+}
+
+/* ===== Cards & typography ===== */
+.card{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:14px;box-shadow:var(--sh)}
+.card h2{font-size:18px;margin:0 0 4px;font-weight:600;color:var(--ink)}
+.card h3{font-size:16px;margin:16px 0 8px;font-weight:600}
+.sub{color:var(--mut);font-size:15px;margin:0 0 12px}
+.hint{font-size:14px;color:var(--mut);margin-top:3px}
+.secH{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.secH .no{width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600;flex:none}
+.secH h2{margin:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.right{margin-left:auto}
+.coral{color:var(--coral)}
+
+/* ===== Forms ===== */
+label{display:block;font-weight:600;margin:0 0 6px;font-size:15.5px;color:#3F4A6E}
+label .req{color:var(--coral)}
+input,select,textarea{width:100%;padding:11px 14px;border:1.5px solid transparent;border-radius:14px;font:inherit;font-size:16.5px;background:var(--soft);color:var(--ink);transition:.15s}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238A93AE' stroke-width='1.8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+textarea{min-height:96px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--peri);background:#fff;box-shadow:0 0 0 4px rgba(137,160,207,.18)}
+input:disabled{opacity:.5}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--navy)}
+.field{margin-top:12px}
+.ic-in{position:relative}.ic-in svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--mut)}.ic-in input{padding-left:42px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border-radius:999px;padding:8px 15px;cursor:pointer;background:var(--soft);font-size:15.5px;user-select:none;color:#4A5578;border:1.5px solid transparent;transition:.15s}
+.chip:hover{border-color:var(--peri)}
+.chip.on{background:var(--navy);color:#fff}
+.sev{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.sevc{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:16px;padding:12px;cursor:pointer;background:#fff;transition:.15s}
+.sevc:hover{border-color:var(--peri)}
+.sevc b{display:block;font-weight:600;font-size:16px}.sevc small{color:var(--mut);font-size:14px;line-height:1.45;display:block;margin-top:2px}
+.sevc.on{border-color:var(--navy);background:#F5F7FD;box-shadow:0 0 0 3px rgba(42,60,118,.08)}
+.dot{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-weight:600;color:#fff;flex:none;font-size:15px}
+.lv1{background:var(--lv1)}.lv2{background:var(--lv2)}.lv3{background:var(--lv3)}.lv4{background:var(--lv4)}
+
+/* ===== Buttons & pills ===== */
+.btn{background:var(--navy);color:#fff;border:0;border-radius:999px;padding:12px 24px;font-size:15.5px;font-weight:500;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{filter:brightness(1.08)}.btn:disabled{opacity:.5;cursor:default}
+.btn.accent{background:var(--coral);box-shadow:0 8px 18px rgba(254,105,110,.3)}
+.btn.sec{background:var(--infobg);color:var(--navy)}
+.btn.ghost{background:none;color:var(--mut)}
+.btn.sm{padding:9px 16px;font-size:14.5px}
+.btn.block{width:100%}
+.iconbtn{width:38px;height:38px;border-radius:50%;border:0;background:var(--soft);color:var(--navy);cursor:pointer;display:grid;place-items:center;flex:none}
+.iconbtn svg{width:18px;height:18px}
+.badge,.pill{display:inline-block;padding:3px 11px;border-radius:999px;font-size:13px;font-weight:500;background:var(--soft);color:#5A6585;white-space:nowrap}
+.b-ok{background:var(--okbg);color:var(--ok)}.b-bad{background:var(--badbg);color:var(--bad)}
+.b-warn{background:var(--warnbg);color:var(--warn)}.b-info{background:var(--infobg);color:var(--navy)}
+.msg{padding:12px 14px;border-radius:14px;margin:12px 0;font-size:15.5px}
+.msg.ok{background:var(--okbg);color:#14593F}.msg.err{background:var(--badbg);color:#9B2C31}.msg.warn{background:var(--warnbg);color:#7A4A0B}
+
+/* ===== Ticket (ยืนยันการส่ง / ติดตาม) ===== */
+.ticket{background:#fff;border-radius:var(--r);box-shadow:var(--sh);margin:14px 0;overflow:hidden}
+.tk-top{padding:22px 20px 18px;text-align:center}
+.tk-ok{width:54px;height:54px;border-radius:50%;background:var(--okbg);color:var(--ok);display:grid;place-items:center;margin:0 auto 10px;font-size:26px}
+.tk-top h3{margin:0;font-size:18px;font-weight:600}
+.tk-cut{position:relative;border-top:2px dashed var(--line);margin:0 22px}
+.tk-cut:before,.tk-cut:after{content:'';position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg)}
+.tk-cut:before{left:-34px}.tk-cut:after{right:-34px}
+.tk-bot{padding:16px 20px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tk-bot .big{font-size:24px;font-weight:600;color:var(--coral);margin-left:auto}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:8px 14px;font-size:16px;margin:0}
+.kv dt{color:var(--mut)}.kv dd{margin:0;white-space:pre-wrap;word-break:break-word}
+.steps{list-style:none;margin:6px 0 0;padding:0}
+.steps li{position:relative;padding:0 0 16px 30px;color:var(--mut);font-size:16px}
+.steps li:before{content:'';position:absolute;left:7px;top:18px;bottom:-2px;width:2px;background:var(--line)}
+.steps li:last-child:before{display:none}
+.steps li i{position:absolute;left:0;top:3px;width:16px;height:16px;border-radius:50%;border:2px solid var(--line);background:#fff}
+.steps li.done{color:var(--ink)}.steps li.done i{background:var(--navy);border-color:var(--navy)}
+.steps li.done:before{background:var(--navy)}
+.steps li.cur{color:var(--ink);font-weight:600}.steps li.cur i{border-color:var(--coral);box-shadow:0 0 0 4px rgba(254,105,110,.18)}
+
+/* ===== Dashboard ===== */
+.dgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.donut-card{display:flex;align-items:center;gap:16px}
+.legend{flex:1;display:flex;flex-direction:column;gap:10px;font-size:15px}
+.legend div{display:flex;align-items:center;gap:8px}.legend i{width:9px;height:9px;border-radius:50%;flex:none}
+.legend b{margin-left:auto;font-weight:600}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(2,1fr)}
+.stat{background:var(--soft);border-radius:16px;padding:12px 14px}
+.stat .n{font-size:26px;font-weight:600;color:var(--navy)}.stat .l{color:var(--mut);font-size:14px}
+.stat.alert .n{color:var(--coral)}
+.chart{min-height:280px}
+.kpi{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.kpi:last-child{border-bottom:0}
+.kno{width:32px;height:32px;border-radius:10px;background:var(--infobg);color:var(--navy);display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
+.kmid{flex:1;min-width:0}.kmid .kn{font-size:16px;font-weight:600}
+.kend{text-align:right;flex:none}.kend .kv2{font-size:17px;font-weight:600;color:var(--navy);margin-bottom:3px}
+.heat{display:grid;grid-template-columns:44px repeat(5,1fr);gap:5px;max-width:440px}
+.heat div{height:42px;display:grid;place-items:center;border-radius:10px;font-weight:600;color:#fff}
+.heat .ax{background:none;color:var(--mut);font-weight:400;font-size:12px;height:24px}
+
+/* ===== Lists (IR) ===== */
+.list{display:flex;flex-direction:column;gap:10px}
+.li{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:18px;padding:14px;box-shadow:var(--sh2);cursor:pointer;border:1.5px solid transparent;transition:.15s}
+.li:hover{border-color:var(--peri)}
+.li .mid{flex:1;min-width:0}
+.li .t{font-weight:600;font-size:16px}.li .t span{font-weight:400;color:var(--mut);font-size:14px}
+.li .s{font-size:15.5px;color:#4A5578;margin:3px 0 6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.li .m{font-size:13.5px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap}
+.li .end{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.due{font-size:13.5px;color:var(--mut)}.due.over{color:var(--coral);font-weight:600}
+.seg{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px -4px 14px;overflow-x:auto}
+.seg button{border:0;background:none;font-size:15px;padding:12px 14px;color:var(--mut);cursor:pointer;position:relative;white-space:nowrap}
+.seg button.on{color:var(--navy);font-weight:600}
+.seg button.on:after{content:'';position:absolute;left:14px;right:14px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--coral)}
+details.filters summary{list-style:none;cursor:pointer;color:var(--navy);font-weight:500;font-size:13.5px;display:inline-flex;align-items:center;gap:6px}
+details.filters summary::-webkit-details-marker{display:none}
+details.filters[open] summary{margin-bottom:12px}
+.tbl{overflow:auto;border-radius:16px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:500;color:#5A6585;position:sticky;top:0;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}tr.click:hover td{background:#F8F9FD}
+
+/* ===== Modal / bottom sheet ===== */
+.modal{position:fixed;inset:0;background:rgba(31,42,77,.45);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;z-index:40}
+.modal .box{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 18px 28px;animation:up .22s ease}
+.modal .box:before{content:'';display:block;width:42px;height:5px;border-radius:5px;background:var(--line);margin:-8px auto 14px}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@media(min-width:900px){.modal{align-items:center;padding:24px}.modal .box{max-width:980px;border-radius:26px;padding:24px}.modal .box:before{display:none}}
+.box .card{box-shadow:none;border:1px solid var(--line)}
+.mhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.mhead h2{margin:0;font-size:22px;font-weight:600;color:var(--navy)}
+.conf{max-width:360px;text-align:center;border-radius:26px!important;margin:auto}
+.conf:before{display:none!important}
+.lock{width:58px;height:58px;border-radius:50%;background:var(--badbg);color:var(--coral);display:grid;place-items:center;margin:4px auto 12px}
+.lock svg{width:26px;height:26px}
+.conf h3{margin:0 0 8px;font-size:20px;color:var(--navy)}
+.conf .red{color:var(--bad);font-weight:600;font-size:15.5px}
+.login{max-width:420px;margin:0 auto;text-align:center}
+.login .logo{margin:4px auto 12px;width:60px;height:60px;border-radius:18px}
+.login .logo svg{width:30px;height:30px}
+.login label{text-align:left}
+
+/* ===== Reports ===== */
+.rtypes{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.rtype{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:16px;padding:12px;cursor:pointer;transition:.15s;background:#fff}
+.rtype:hover{border-color:var(--peri)}
+.rtype .ri{width:40px;height:40px;border-radius:12px;background:var(--infobg);color:var(--navy);display:grid;place-items:center;flex:none}
+.rtype b{display:block;font-weight:600;font-size:15px}.rtype small{color:var(--mut);font-size:13.5px;line-height:1.4;display:block}
+.rtype.on{border-color:var(--navy);background:#F5F7FD}.rtype.on .ri{background:var(--navy);color:#fff}
+.rpbar{position:sticky;top:8px;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(min-width:900px){.rpbar{top:76px}}
+.paper{background:#fff;border-radius:var(--r);padding:28px;box-shadow:var(--sh);font-family:'Sarabun',sans-serif;font-size:15.5px;color:#111}
+.doc-head{display:flex;gap:16px;align-items:flex-start;border-bottom:2px solid var(--navy);padding-bottom:10px;margin-bottom:14px}
+.doc-head .hh{font-size:15px;color:#444}.paper h1{margin:2px 0;font-size:21px;color:var(--navy)}
+.doc-head .dr{margin-left:auto;text-align:right;font-size:13.5px;color:#555;white-space:nowrap}
+.paper h3{font-family:'Prompt',sans-serif;font-size:16px;margin:18px 0 8px;color:var(--navy)}
+.rt-wrap{overflow:auto}
+table.rt,table.kvt{border-collapse:collapse;width:100%;font-size:14px}
+table.rt th,table.rt td,table.kvt th,table.kvt td{border:1px solid #C9D0E0;padding:6px 8px;vertical-align:top;text-align:left;white-space:normal;position:static;word-break:break-word}
+table.rt th{background:#E8EDF8;color:#1F2A4D;font-weight:600}
+table.rt tfoot td{background:#F4F5F9;font-weight:700}
+table.rt.num td:not(:first-child),table.rt.num th:not(:first-child){text-align:right}
+table.rt td.z{color:#B8BECF}
+table.kvt th{width:200px;background:#F4F5F9;font-weight:600;font-family:'Sarabun',sans-serif}
+table.kvt td{white-space:pre-wrap}
+.signs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:28px 0 8px;text-align:center;font-size:14.5px}
+.signs div{line-height:2.1}
+.doc-foot{margin-top:18px;padding-top:8px;border-top:1px solid #ddd;font-size:12.5px;color:#777;text-align:center}
+.pb{height:0;border-top:2px dashed #E6E9F2;margin:22px 0}
+@media print{
+  html,body{background:#fff!important;font-size:12pt}
+  .hdr,nav#nav,.modal,.spinner,main>section:not(#p-print),#rpLogin,#rpBox>*:not(#printArea){display:none!important}
+  main{margin:0!important;padding:0!important;max-width:none!important}
+  .paper{box-shadow:none;border-radius:0;padding:0;font-size:12pt}
+  .rt-wrap{overflow:visible}
+  table.rt,table.kvt{font-size:10.5pt}
+  table.rt th,table.rt td,table.kvt th,table.kvt td{padding:3px 5px}
+  thead{display:table-header-group}tfoot{display:table-row-group}
+  tr{page-break-inside:avoid}h3{page-break-after:avoid}
+  .pb{border:0;margin:0;page-break-after:always}
+  .signs{page-break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* ===== AI ===== */
+.ai{border-radius:18px;background:linear-gradient(180deg,#F5F7FD,#fff);border:1.5px solid #D9E1F2;padding:14px 16px;margin:12px 0}
+.ai h4{margin:14px 0 6px;font-size:14px;color:var(--navy);font-weight:600}.ai ol,.ai ul{margin:4px 0;padding-left:22px}.ai li{margin-bottom:4px}
+.ai pre{white-space:pre-wrap;font-family:inherit;font-size:12.5px;background:#fff;border:1px solid var(--line);padding:10px;border-radius:12px;max-height:260px;overflow:auto}
+
+.spinner{position:fixed;right:16px;bottom:92px;background:var(--navy);color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:50;box-shadow:var(--sh)}
+@media(min-width:900px){.spinner{bottom:20px}}
+@media(max-width:600px){.kv{grid-template-columns:1fr;gap:2px}.kv dd{margin-bottom:8px}.card{padding:16px}.pg h1{font-size:21px}.who .nm{display:none}}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="in">
+  <div class="brand">
+    <div class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 9v6M9 12h6"/></svg></div>
+    <div><div class="t1" id="hName">ระบบบริหารความเสี่ยง</div><div class="t2">Risk Management • มาตรฐาน HA</div></div>
+    <div class="who hidden" id="whoBox"></div>
+  </div>
+  <div class="pg"><h1 id="pgTitle">รายงานอุบัติการณ์</h1><p id="pgSub">รายงานเพื่อเรียนรู้ ไม่กล่าวโทษ (No blame)</p></div>
+</div></header>
+
+<nav id="nav">
+  <button data-p="report" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15h6"/></svg><span class="sm">รายงาน</span><span class="lg">แจ้งรายงาน</span></button>
+  <button data-p="list"><svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span class="sm">ทะเบียน</span><span class="lg">ทะเบียนอุบัติการณ์</span></button>
+  <button data-p="track"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="sm">ติดตาม</span><span class="lg">ติดตาม</span></button>
+  <button data-p="dash"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span class="sm">ภาพรวม</span><span class="lg">ภาพรวม</span></button>
+  <button data-p="print"><svg class="i" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span class="sm">พิมพ์</span><span class="lg">พิมพ์/ส่งออก</span></button>
+  <button data-p="manage"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span class="sm">ทีม RM</span><span class="lg">ทีมความเสี่ยง</span></button>
+</nav>
+
+<main>
+<!-- ================= รายงานอุบัติการณ์ ================= -->
+<section id="p-report">
+  <form id="fReport" autocomplete="off">
+    <div class="card">
+      <div class="secH"><span class="no">1</span><h2>เวลาและสถานที่</h2></div>
+      <div class="grid">
+        <div><label>วันที่เกิดเหตุ <span class="req">*</span></label><input type="date" name="incidentDate" required></div>
+        <div><label>เวลาเกิดเหตุ (โดยประมาณ)</label><input type="time" name="incidentTime"></div>
+        <div><label>เวร</label><select name="shift" data-list="เวร"></select></div>
+        <div><label>สถานที่เกิดเหตุ</label><select name="location" data-list="สถานที่"></select></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="secH"><span class="no">2</span><h2>ผู้รายงาน</h2></div>
+      <div class="grid">
+        <div><label>แผนกที่รายงาน <span class="req">*</span></label><select name="reportDept" data-list="แผนก" required></select></div>
+        <div><label>ชื่อผู้รายงาน</label><input name="reporterName" placeholder="ไม่บังคับ"></div>
+      </div>
+      <label class="row" style="margin-top:12px;font-weight:400"><input type="checkbox" name="anonymous"> ไม่ประสงค์ออกนาม</label>
+    </div>
+    <div class="card">
+      <div class="secH"><span class="no">3</span><h2>ผู้ป่วยที่เกี่ยวข้อง <span class="hint">(ถ้ามี)</span></h2></div>
+      <div class="grid">
+        <div><label>ประเภทผู้ป่วย</label><select name="patientType" data-list="ประเภทผู้ป่วย"></select></div>
+        <div><label>HN</label><input name="hn" inputmode="numeric" placeholder="เฉพาะทีมความเสี่ยงที่เห็น"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="secH"><span class="no">4</span><h2>รายละเอียดเหตุการณ์</h2></div>
+      <label>เกิดอะไรขึ้น <span class="req">*</span></label>
+      <textarea name="description" required placeholder="เล่าตามลำดับ: เกิดอะไร ที่ไหน เมื่อไร อย่างไร ผลที่เกิดกับผู้ป่วย/หน่วยงาน และสาเหตุที่คิดว่าเกี่ยวข้อง"></textarea>
+      <div class="field"><label>การแก้ไขเบื้องต้นที่ทำไปแล้ว</label>
+      <textarea name="immediateAction" placeholder="เช่น แจ้งแพทย์ แก้ไขคำสั่งยา เฝ้าระวังอาการ แจ้งญาติ"></textarea></div>
+    </div>
+    <div class="card">
+      <div class="secH"><span class="no">5</span><h2>ประเภทเหตุการณ์ <span class="hint">(เลือกได้หลายข้อ)</span></h2></div>
+      <div class="chips" id="cEvent"></div>
+    </div>
+    <div class="card">
+      <div class="secH"><span class="no">6</span><h2>แผนกที่ต้องแก้ไข <span class="hint">(เลือกได้หลายแผนก)</span></h2></div>
+      <div class="ic-in" style="max-width:340px;margin-bottom:12px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="deptFilter" placeholder="ค้นหาแผนก"></div>
+      <div class="chips" id="cDept"></div>
+    </div>
+    <div class="card">
+      <div class="secH"><span class="no">7</span><h2>ระดับความเสี่ยง</h2></div>
+      <div class="grid">
+        <div><label>ประเภทความเสี่ยง <span class="req">*</span></label><select name="riskCategory" data-list="ประเภทความเสี่ยง" required></select></div>
+        <div><label>2P Safety Goals (SIMPLE)</label><select name="safetyGoal" data-list="2P Safety Goals"></select><div class="hint">เว้นว่างได้ ระบบเสนอให้อัตโนมัติ</div></div>
+      </div>
+      <div class="field"><label>ระดับความรุนแรง <span class="req">*</span> <span class="hint" id="sevHint"></span></label></div>
+      <div class="sev" id="sevBox"></div>
+      <div id="sevWarn"></div>
+    </div>
+    <div id="repMsg"></div>
+    <div class="row" style="margin:6px 0 10px"><button class="btn accent" id="btnSubmit" type="submit" style="flex:1;max-width:420px">ส่งรายงาน</button><button class="btn ghost" type="reset">ล้างแบบฟอร์ม</button></div>
+  </form>
+</section>
+
+<!-- ================= ทะเบียนอุบัติการณ์ (พนักงาน) ================= -->
+<section id="p-list" class="hidden">
+  <div class="card">
+    <div class="row">
+      <div class="ic-in" style="flex:1;min-width:200px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pQ" placeholder="ค้นหา IR / คำค้น / แผนก"></div>
+      <button class="btn" id="btnPub">ค้นหา</button>
+    </div>
+    <details class="filters" style="margin-top:12px"><summary><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M4 6h16M7 12h10M10 18h4"/></svg>ตัวกรอง</summary>
+      <div class="grid">
+        <div><label>ปี</label><select id="pYear"></select></div>
+        <div><label>เดือน</label><select id="pMonth"></select></div>
+        <div><label>ประเภทความเสี่ยง</label><select id="pCat"></select></div>
+        <div><label>แผนก</label><select id="pDept"></select></div>
+        <div><label>สถานะ</label><select id="pStatus"><option value="">ทั้งหมด</option><option value="OPEN">กำลังดำเนินการ</option><option value="CLOSED">ปิดเรื่องแล้ว</option></select></div>
+      </div>
+    </details>
+    <div class="hint" id="pCount" style="margin:12px 2px 10px"></div>
+    <div class="list" id="pubList"></div>
+    <button class="btn sec block hidden" id="btnPubMore" style="margin-top:12px">แสดงเพิ่มเติม</button>
+  </div>
+</section>
+
+<!-- ================= ติดตาม ================= -->
+<section id="p-track" class="hidden">
+  <div class="card">
+    <h2>ค้นหาด้วยเลขที่รายงาน</h2><p class="sub">เลข IR ได้รับหลังส่งรายงาน เช่น No.1346</p>
+    <div class="row"><div class="ic-in" style="flex:1;min-width:200px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="trkIr" placeholder="เลข IR"></div><button class="btn" id="btnTrack">ค้นหา</button></div>
+  </div>
+  <div id="trkOut"></div>
+</section>
+
+<!-- ================= Dashboard ================= -->
+<section id="p-dash" class="hidden">
+  <div class="card row" style="padding:12px 18px"><b>ปี พ.ศ.</b><select id="dYear" style="width:130px" class="right"></select></div>
+  <div class="dgrid">
+    <div class="card"><div class="row"><h2>รายงานทั้งหมด</h2><span class="hint right" id="dYearLbl"></span></div><div class="donut-card" id="dnGroup"></div></div>
+    <div class="card"><div class="row"><h2>Near miss : Miss</h2></div><div class="donut-card" id="dnHarm"></div></div>
+    <div class="card"><h2 style="margin-bottom:12px">ต้องติดตาม</h2><div class="stats" id="dStats"></div></div>
+  </div>
+  <div class="dgrid">
+    <div class="card"><h2>จำนวนรายงานรายเดือน</h2><div id="chMonth" class="chart"></div></div>
+    <div class="card"><h2>Near miss vs Miss รายเดือน</h2><div id="chHarm" class="chart"></div></div>
+    <div class="card"><h2>ระดับความรุนแรง</h2><div id="chSev" class="chart"></div></div>
+    <div class="card"><h2>ประเภทความเสี่ยง</h2><div id="chCat" class="chart"></div></div>
+    <div class="card"><h2>ประเภทเหตุการณ์</h2><div id="chEvt" class="chart"></div></div>
+    <div class="card"><h2>แผนกที่ต้องแก้ไข (10 อันดับแรก)</h2><div id="chDept" class="chart"></div></div>
+  </div>
+  <div class="card"><h2>ตัวชี้วัดระบบบริหารความเสี่ยง</h2><p class="sub">ตามแบบฟอร์มตัวชี้วัดเดิมของโรงพยาบาล + ตัวชี้วัดกระบวนการ</p><div id="kpiTbl"></div></div>
+  <div class="card"><h2>Risk Matrix</h2><p class="sub">จากทะเบียนความเสี่ยง (โอกาสเกิด × ผลกระทบ)</p><div id="heat"></div></div>
+</section>
+
+<!-- ================= ทีมความเสี่ยง ================= -->
+<section id="p-manage" class="hidden">
+  <div class="card login" id="loginBox">
+    <div class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 9v6M9 12h6"/></svg></div>
+    <h2>เข้าสู่ระบบ</h2><p class="sub">สำหรับทีมความเสี่ยงและหัวหน้าแผนก</p>
+    <label>ชื่อผู้ใช้</label>
+    <div class="ic-in"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><input id="lgU" autocomplete="username"></div>
+    <label style="margin-top:12px">รหัสผ่าน</label>
+    <div class="ic-in"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><input id="lgP" type="password" autocomplete="current-password"></div>
+    <div id="lgMsg"></div>
+    <button class="btn block" id="btnLogin" style="margin-top:16px">เข้าสู่ระบบ</button>
+  </div>
+  <div id="mgBox" class="hidden">
+    <div class="card" style="padding-top:8px">
+      <div class="seg sub-tabs">
+        <button class="on" data-m="ir">ทะเบียนอุบัติการณ์</button>
+        <button data-m="capa">มาตรการ CAPA</button>
+        <button data-m="reg">ทะเบียนความเสี่ยง</button>
+      </div>
+      <div id="m-ir">
+        <div class="row">
+          <div class="ic-in" style="flex:1;min-width:200px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="fQ" placeholder="ค้นหา IR / คำค้น / HN"></div>
+          <button class="btn" id="btnLoad">ค้นหา</button>
+        </div>
+        <details class="filters" style="margin-top:12px"><summary><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M4 6h16M7 12h10M10 18h4"/></svg>ตัวกรอง</summary>
+          <div class="grid">
+            <div><label>ปี</label><select id="fYear"></select></div>
+            <div><label>สถานะ</label><select id="fStatus"></select></div>
+            <div><label>กลุ่ม</label><select id="fGroup"><option value="">ทั้งหมด</option><option>คลินิก</option><option>ทั่วไป</option></select></div>
+            <div><label>แผนก</label><select id="fDept"></select></div>
+            <div><label>งานเร่งด่วน</label><select id="fFlag"><option value="">-</option><option value="RCA">ต้องทำ RCA แต่ยังไม่ทำ</option><option value="OVERDUE">เกินกำหนด</option></select></div>
+          </div>
+        </details>
+        <div class="hint" id="irCount" style="margin:12px 2px 10px"></div>
+        <div class="list" id="irList"></div>
+      </div>
+      <div id="m-capa" class="hidden">
+        <div class="row"><label class="row" style="font-weight:400;margin:0"><input type="checkbox" id="capaOpen" checked> แสดงเฉพาะที่ยังไม่เสร็จ</label><button class="btn sm right" id="btnCapaNew">+ เพิ่มมาตรการ</button></div>
+        <div class="tbl" style="margin-top:12px"><table id="capaTbl"></table></div>
+      </div>
+      <div id="m-reg" class="hidden">
+        <div class="row"><div class="hint" style="flex:1">ทะเบียนความเสี่ยงเชิงรุก (Risk Profile) — ประเมินโอกาสเกิด × ผลกระทบ และกำหนดมาตรการป้องกัน</div><button class="btn sm" id="btnRegNew">+ เพิ่มความเสี่ยง</button></div>
+        <div class="tbl" style="margin-top:12px"><table id="regTbl"></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ================= พิมพ์ / ส่งออก ================= -->
+<section id="p-print" class="hidden">
+  <div class="card login" id="rpLogin">
+    <div class="lock"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+    <h2>ต้องเข้าสู่ระบบก่อน</h2><p class="sub">รายงานมีข้อมูลอุบัติการณ์และข้อมูลผู้ป่วย จึงเปิดให้เฉพาะทีมความเสี่ยงและหัวหน้าแผนก</p>
+    <button class="btn block" onclick="goPage('manage')">ไปหน้าเข้าสู่ระบบ</button>
+  </div>
+  <div id="rpBox" class="hidden">
+    <div class="card"><div class="secH"><span class="no">1</span><h2>เลือกรายงาน</h2></div><div class="rtypes" id="rpTypes"></div></div>
+    <div class="card"><div class="secH"><span class="no">2</span><h2>กำหนดเงื่อนไข</h2></div>
+      <div class="grid" id="rpFilters">
+        <div data-for="incidents summary rca kpi dept"><label>ปี พ.ศ.</label><select id="rpYear"></select></div>
+        <div data-for="incidents rca dept"><label>เดือน</label><select id="rpMonth"></select></div>
+        <div data-for="incidents"><label>จัดกลุ่ม / แยกตาม</label><select id="rpGroupBy">
+          <option value="">ไม่จัดกลุ่ม (เรียงตามวันที่)</option><option value="month">แยกรายเดือน</option><option value="category">แยกตามประเภทความเสี่ยง</option>
+          <option value="eventType">แยกตามประเภทเหตุการณ์</option><option value="severity">แยกตามระดับความรุนแรง</option><option value="dept">แยกตามแผนกที่รายงาน</option></select></div>
+        <div data-for="incidents summary rca"><label>ประเภทความเสี่ยง</label><select id="rpCat"></select></div>
+        <div data-for="incidents summary"><label>กลุ่ม</label><select id="rpGroup"><option value="">ทั้งหมด</option><option>คลินิก</option><option>ทั่วไป</option></select></div>
+        <div data-for="incidents summary rca capa register"><label>แผนก</label><select id="rpDept"></select></div>
+        <div data-for="incidents rca"><label>สถานะ IR</label><select id="rpStatus"></select></div>
+        <div data-for="incidents"><label>Near miss / Miss</label><select id="rpHarm"><option value="">ทั้งหมด</option><option>Near miss</option><option>Miss</option></select></div>
+        <div data-for="ir" style="grid-column:1/-1"><label>เลข IR</label><input id="rpIr" placeholder="เช่น 1346 หรือ 1300-1310 หรือ No.1301, No.1305"><div class="hint">ใส่ได้หลายเลข คั่นด้วยจุลภาค หรือเป็นช่วงด้วยขีด (สูงสุด 60 ฉบับ) • แต่ละฉบับขึ้นหน้าใหม่</div></div>
+        <div data-for="rca"><label>ขอบเขต</label><select id="rpRcaScope"><option value="">เฉพาะที่ต้องทำ RCA (E–I, 3–5)</option><option value="all">ทุกเรื่องที่มี RCA</option></select></div>
+        <div data-for="rca"><label>สถานะ RCA</label><select id="rpRcaState"><option value="">ทั้งหมด</option><option value="done">ทำแล้ว</option><option value="pending">ค้าง</option></select></div>
+        <div data-for="capa"><label>สถานะมาตรการ</label><select id="rpCapaState"><option value="open">ยังไม่เสร็จ</option><option value="overdue">เกินกำหนด</option><option value="done">เสร็จแล้ว</option><option value="all">ทั้งหมด</option></select></div>
+      </div>
+      <div class="row" style="margin-top:14px;gap:18px">
+        <label class="row" data-for="incidents" style="font-weight:400;margin:0"><input type="checkbox" id="rpCompact" checked> รูปแบบย่อ (ตัดรายละเอียดให้สั้น ประหยัดกระดาษ)</label>
+        <label class="row" data-for="incidents" style="font-weight:400;margin:0"><input type="checkbox" id="rpSevere"> เฉพาะระดับรุนแรง (E–I, 3–5)</label>
+        <label class="row" data-for="rca" style="font-weight:400;margin:0"><input type="checkbox" id="rpDetail" checked> พิมพ์รายละเอียด RCA รายเรื่อง</label>
+        <label class="row" data-for="incidents ir rca" style="font-weight:400;margin:0"><input type="checkbox" id="rpMask" checked> ปิดบัง HN และชื่อบุคคล (แนะนำ)</label>
+      </div>
+      <div id="rpMsg"></div>
+      <button class="btn accent" id="btnRp" style="margin-top:14px;min-width:220px">แสดงรายงาน</button>
+    </div>
+    <div class="card rpbar hidden" id="rpBar">
+      <b id="rpTitle" style="font-family:Prompt;flex:1;min-width:180px"></b>
+      <button class="btn sm" id="btnPrint"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>พิมพ์ / PDF</button>
+      <button class="btn sm sec" id="btnCsv">Excel (CSV)</button>
+      <button class="btn sm sec hidden" id="btnSheet">Google Sheet</button>
+      <div id="rpLink" style="width:100%"></div>
+    </div>
+    <div id="printArea" class="paper hidden"></div>
+  </div>
+</section>
+</main>
+
+<div id="modal" class="modal hidden"><div class="box" id="modalBox"></div></div>
+<div id="confModal" class="modal hidden" style="align-items:center;padding:20px">
+  <div class="box conf">
+    <div class="lock"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg></div>
+    <h3>เอกสารลับ</h3>
+    <div class="red">ข้อมูลอุบัติการณ์และข้อมูลผู้ป่วยเป็นความลับ<br>ตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล (PDPA)</div>
+    <p class="hint" style="font-size:13px;line-height:1.6">ใช้เพื่อการพัฒนาคุณภาพและความปลอดภัยเท่านั้น ห้ามคัดลอก เผยแพร่ หรือส่งต่อให้บุคคลอื่น การฝ่าฝืนมีผลทางวินัย</p>
+    <button class="btn accent block" id="btnConfOk" style="margin-top:8px">รับทราบและเข้าสู่ระบบ</button>
+    <button class="btn ghost block" id="btnConfNo" style="margin-top:4px">ยกเลิก</button>
+  </div>
+</div>
+<div id="spin" class="spinner hidden">กำลังโหลด…</div>
+
+<script>
+
+/* ---------------- state & helpers ---------------- */
+var B = null, TOKEN = null, USER = null, CUR = null, chartsReady = false;
+var AI = {}, AI_USED = {};
+try { TOKEN = sessionStorage.getItem('rm_tok'); USER = JSON.parse(sessionStorage.getItem('rm_user') || 'null'); } catch (e) {}
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+var busy = 0;
+function spin(d) { busy += d; $('#spin').classList.toggle('hidden', busy <= 0); }
+function api(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  spin(1);
+  return new Promise(function (res, rej) {
+    var ok = function (x) { spin(-1); res(x); };
+    var fail = function (e) {
+      spin(-1);
+      if (String(e && e.message).indexOf('SESSION_EXPIRED') >= 0) { doLogoutLocal(); alert('หมดเวลาการเข้าใช้งาน กรุณาเข้าสู่ระบบใหม่'); }
+      rej(e);
+    };
+    if (window.RM_API) {
+      // หน้าเว็บบน GitHub Pages → เรียก Apps Script ผ่าน doPost (text/plain = ไม่ต้อง CORS preflight)
+      fetch(window.RM_API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (j) { if (j && j.ok) ok(j.data); else fail(new Error((j && j.error) || 'เกิดข้อผิดพลาด')); },
+          function (e) { fail(new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจอินเทอร์เน็ต หรือค่า RM_API ใน config.js (' + e.message + ')')); });
+    } else if (!(window.google && google.script && google.script.run)) {
+      fail(new Error('ยังไม่ได้ตั้งค่าที่อยู่ API — แก้ค่า RM_API ในไฟล์ config.js'));
+    } else {
+      var r = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
+      r[fn].apply(r, args);
+    }
+  });
+}
+function msg(el, type, text) { el.innerHTML = '<div class="msg ' + type + '">' + text + '</div>'; }
+function opts(arr, sel, blank) {
+  return (blank !== false ? '<option value="">' + (blank || '- เลือก -') + '</option>' : '') +
+    arr.map(function (v) { var val = typeof v === 'object' ? v.v : v, t = typeof v === 'object' ? v.t : v;
+      return '<option value="' + esc(val) + '"' + (String(sel) === String(val) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+}
+function sevAll() { return B.severity.clinical.concat(B.severity.general); }
+function sevLabel(c) { var x = sevAll().find(function (v) { return v.code === String(c).toUpperCase(); }); return x ? x.label : c; }
+function sevClass(c) {
+  c = String(c).toUpperCase();
+  if ('AB1'.indexOf(c) >= 0) return 'lv1'; if ('CD2'.indexOf(c) >= 0) return 'lv2'; if ('EF3'.indexOf(c) >= 0) return 'lv3'; return 'lv4';
+}
+function sevBadge(c) { return '<span class="dot ' + sevClass(c) + '" style="width:30px;height:30px;border-radius:10px;font-size:13px">' + esc(c) + '</span>'; }
+function sevDot(c) { return '<span class="dot ' + sevClass(c) + '">' + esc(c) + '</span>'; }
+function statusBadge(s) {
+  var m = { 'ใหม่': 'b-bad', 'ปิดเรื่อง': 'b-ok', 'กำลังวิเคราะห์ (RCA)': 'b-warn' };
+  return '<span class="badge ' + (m[s] || 'b-info') + '">' + esc(s) + '</span>';
+}
+var IC = {
+  close: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  cal: '<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;vertical-align:-2px"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  dept: '<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;vertical-align:-2px"><path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-6h6v6"/></svg>',
+  out: '<svg class="i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>',
+  print: '<svg class="i" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>'
+};
+var MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+var PAGES = {
+  report: ['รายงานอุบัติการณ์', 'รายงานเพื่อเรียนรู้ ไม่กล่าวโทษ (No blame) • ภายใน 24 ชั่วโมง'],
+  list: ['ทะเบียนอุบัติการณ์', 'เรียนรู้ร่วมกันจากเหตุการณ์ที่เกิดขึ้น • ปิดบังข้อมูลผู้ป่วยและผู้รายงาน'],
+  track: ['ติดตามรายงาน', 'ตรวจสถานะการดำเนินการด้วยเลข IR'],
+  dash: ['ภาพรวมความเสี่ยง', 'ตัวชี้วัดและแนวโน้มตามมาตรฐาน HA'],
+  manage: ['ทีมความเสี่ยง', 'ทบทวน • RCA • มาตรการแก้ไข • ทะเบียนความเสี่ยง'],
+  print: ['พิมพ์และส่งออกรายงาน', 'เลือกรายงาน → กำหนดเงื่อนไข → พิมพ์ / PDF / Excel']
+};
+function goPage(p) {
+  $$('#nav button').forEach(function (x) { x.classList.toggle('on', x.dataset.p === p); });
+  ['report', 'list', 'track', 'dash', 'manage', 'print'].forEach(function (k) { $('#p-' + k).classList.toggle('hidden', k !== p); });
+  $('#pgTitle').textContent = PAGES[p][0]; $('#pgSub').textContent = PAGES[p][1];
+  window.scrollTo(0, 0);
+  if (p === 'dash') loadDash();
+  if (p === 'manage') showManage();
+  if (p === 'print') showPrint();
+  if (p === 'list' && !PUB.loaded) loadPub(true);
+}
+function chips(box, items, name) {
+  box.innerHTML = items.map(function (v) { return '<span class="chip" data-v="' + esc(v) + '">' + esc(v) + '</span>'; }).join('');
+  box.dataset.name = name;
+  box.onclick = function (e) { var c = e.target.closest('.chip'); if (c) c.classList.toggle('on'); };
+}
+function chipVals(box) { return $$('.chip.on', box).map(function (c) { return c.dataset.v; }); }
+function todayStr() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+
+/* ---------------- navigation ---------------- */
+$('#nav').onclick = function (e) { var b = e.target.closest('button'); if (b) goPage(b.dataset.p); };
+
+/* ---------------- bootstrap ---------------- */
+api('getBootstrap').then(function (b) {
+  B = b;
+  $('#hName').textContent = b.hospital && b.hospital !== 'โรงพยาบาล' ? b.hospital : 'ระบบบริหารความเสี่ยง';
+  $$('select[data-list]').forEach(function (s) { s.innerHTML = opts(b.lists[s.dataset.list] || []); });
+  chips($('#cEvent'), b.lists['ประเภทเหตุการณ์'], 'eventTypes');
+  chips($('#cDept'), b.lists['แผนก'], 'respDepts');
+  var f = $('#fReport'); f.incidentDate.max = todayStr(); f.incidentDate.value = todayStr();
+  renderSev();
+  var yrs = b.years.slice().reverse();
+  $('#dYear').innerHTML = opts(yrs, yrs[0], false);
+  $('#fYear').innerHTML = opts(yrs, yrs[0], 'ทุกปี');
+  $('#fStatus').innerHTML = opts([{ v: 'OPEN', t: 'ยังไม่ปิดเรื่อง' }].concat(b.status), 'OPEN', 'ทั้งหมด');
+  $('#fDept').innerHTML = opts(b.lists['แผนก'], '', 'ทุกแผนก');
+  $('#rpYear').innerHTML = opts(yrs, yrs[0], false);
+  $('#rpMonth').innerHTML = opts(MONTHS_FULL.map(function (m, i) { return { v: i + 1, t: m }; }), '', 'ทั้งปี');
+  $('#rpCat').innerHTML = opts(b.lists['ประเภทความเสี่ยง'], '', 'ทุกประเภท');
+  $('#rpDept').innerHTML = opts(b.lists['แผนก'], '', 'ทุกแผนก');
+  $('#rpStatus').innerHTML = opts([{ v: 'OPEN', t: 'ยังไม่ปิดเรื่อง' }].concat(b.status), '', 'ทุกสถานะ');
+  renderRpTypes();
+  $('#pYear').innerHTML = opts(yrs, yrs[0], 'ทุกปี');
+  $('#pMonth').innerHTML = opts(MONTHS_FULL.map(function (m, i) { return { v: i + 1, t: m }; }), '', 'ทุกเดือน');
+  $('#pCat').innerHTML = opts(b.lists['ประเภทความเสี่ยง'], '', 'ทุกประเภท');
+  $('#pDept').innerHTML = opts(b.lists['แผนก'], '', 'ทุกแผนก');
+  if (b.publicRegister === false) $('#nav button[data-p="list"]').classList.add('hidden');
+  renderWho();
+}).catch(function (e) { alert('โหลดระบบไม่สำเร็จ: ' + e.message); });
+
+/* ---------------- report form ---------------- */
+$('#deptFilter').oninput = function () {
+  var q = this.value.trim(); $$('#cDept .chip').forEach(function (c) { c.classList.toggle('hidden', q && c.dataset.v.indexOf(q) < 0); });
+};
+$('#fReport').riskCategory.onchange = renderSev;
+$('#fReport').anonymous.onchange = function () { $('#fReport').reporterName.disabled = this.checked; };
+function sevGroupOfCat(cat) { return /^1/.test(cat || '') ? 'clinical' : (cat ? 'general' : null); }
+function renderSev() {
+  var cat = $('#fReport').riskCategory.value, g = sevGroupOfCat(cat);
+  $('#sevHint').textContent = g === 'clinical' ? '(ความเสี่ยงทางคลินิก A–I)' : g === 'general' ? '(ความเสี่ยงทั่วไป 1–5)' : '(เลือกประเภทความเสี่ยงก่อน)';
+  var list = g ? B.severity[g] : [];
+  $('#sevBox').innerHTML = list.map(function (s) {
+    return '<div class="sevc" data-c="' + s.code + '">' + sevDot(s.code) + '<div><b>' + esc(s.label.split('=').slice(1).join('=').trim()) + '</b><small>' + esc(s.desc) + '</small></div></div>';
+  }).join('');
+  $('#sevBox').dataset.val = '';
+  $('#sevWarn').innerHTML = '';
+}
+$('#sevBox').onclick = function (e) {
+  var c = e.target.closest('.sevc'); if (!c) return;
+  $$('.sevc', this).forEach(function (x) { x.classList.toggle('on', x === c); });
+  this.dataset.val = c.dataset.c;
+  var code = c.dataset.c;
+  if (B.sentinelLevels.indexOf(code) >= 0) msg($('#sevWarn'), 'err', '⚠️ ระดับนี้เป็น <b>Sentinel event</b> — ระบบจะแจ้งทีมบริหารความเสี่ยง/ผู้บริหารทันที กรุณาโทรแจ้งหัวหน้างานด้วย');
+  else if (B.rcaLevels.indexOf(code) >= 0) msg($('#sevWarn'), 'warn', 'ระดับนี้ต้องทำการวิเคราะห์หาสาเหตุราก (RCA) — ทีมความเสี่ยงจะติดต่อกลับ');
+  else $('#sevWarn').innerHTML = '';
+};
+$('#fReport').onreset = function () { setTimeout(function () { $$('#cEvent .chip.on, #cDept .chip.on').forEach(function (c) { c.classList.remove('on'); }); renderSev(); var f = $('#fReport'); f.incidentDate.value = todayStr(); f.reporterName.disabled = false; }, 0); };
+$('#fReport').onsubmit = function (e) {
+  e.preventDefault();
+  var f = this, d = {};
+  ['incidentDate', 'incidentTime', 'shift', 'location', 'reportDept', 'reporterName', 'patientType', 'hn', 'description', 'immediateAction', 'riskCategory', 'safetyGoal']
+    .forEach(function (k) { d[k] = f[k].value; });
+  d.anonymous = f.anonymous.checked;
+  d.eventTypes = chipVals($('#cEvent'));
+  d.respDepts = chipVals($('#cDept'));
+  d.severity = $('#sevBox').dataset.val;
+  if (!d.severity) return msg($('#repMsg'), 'err', 'กรุณาเลือกระดับความรุนแรง');
+  if (!d.eventTypes.length) return msg($('#repMsg'), 'err', 'กรุณาเลือกประเภทเหตุการณ์อย่างน้อย 1 รายการ');
+  if (!d.respDepts.length) return msg($('#repMsg'), 'err', 'กรุณาเลือกแผนกที่ต้องแก้ไขอย่างน้อย 1 แผนก');
+  $('#btnSubmit').disabled = true;
+  api('submitIncident', d).then(function (r) {
+    f.reset();
+    $('#repMsg').innerHTML = '<div class="ticket"><div class="tk-top"><div class="tk-ok">✓</div><h3>ส่งรายงานเรียบร้อย</h3>' +
+      '<div class="hint">ขอบคุณที่ร่วมสร้างวัฒนธรรมความปลอดภัย • เก็บเลขนี้ไว้เพื่อติดตามสถานะ</div>' +
+      (r.isSentinel ? '<div class="msg err" style="text-align:left">Sentinel event — ระบบแจ้งทีมความเสี่ยงแล้ว กรุณาโทรแจ้งหัวหน้างานด้วย</div>' :
+        r.rcaRequired ? '<div class="msg warn" style="text-align:left">รายงานนี้ต้องทำ RCA — ทีมความเสี่ยงได้รับแจ้งแล้ว</div>' : '') +
+      '</div><div class="tk-cut"></div><div class="tk-bot"><div><div class="hint" style="margin:0">เลขที่รายงาน</div><span class="badge ' + (r.harmClass === 'Miss' ? 'b-bad' : 'b-ok') + '">' + esc(r.harmClass || '') + '</span></div>' +
+      '<div class="big">' + esc(r.irNo) + '</div></div><div style="padding:0 20px 20px"><button type="button" class="btn sec block" id="btnGoTrack">ติดตามรายงานนี้</button></div></div>';
+    $('#btnGoTrack').onclick = function () { $('#trkIr').value = r.irNo; goPage('track'); $('#btnTrack').click(); };
+    setTimeout(function () { $('#repMsg').scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50);
+  }).catch(function (e) { msg($('#repMsg'), 'err', esc(e.message)); })
+    .then(function () { $('#btnSubmit').disabled = false; });
+};
+
+/* ---------------- track ---------------- */
+$('#trkIr').onkeydown = function (e) { if (e.key === 'Enter') $('#btnTrack').click(); };
+$('#btnTrack').onclick = function () {
+  var ir = $('#trkIr').value.trim(); if (!ir) return;
+  api('trackIncident', ir).then(function (r) {
+    if (!r) return msg($('#trkOut'), 'err', 'ไม่พบเลข IR นี้');
+    var steps = B.status, idx = steps.indexOf(r.status);
+    $('#trkOut').innerHTML = '<div class="ticket"><div class="tk-top" style="text-align:left"><div class="row"><div><div class="hint" style="margin:0">เลขที่รายงาน</div>' +
+      '<div style="font-size:24px;font-weight:600;color:var(--navy)">' + esc(r.irNo) + '</div></div><div class="right">' + statusBadge(r.status) + '</div></div>' +
+      '<ol class="steps" style="margin-top:16px">' + steps.map(function (s, i) {
+        return '<li class="' + (i < idx || (i === idx && i === steps.length - 1) ? 'done' : i === idx ? 'cur' : '') + '"><i></i>' + esc(s) + '</li>';
+      }).join('') + '</ol></div><div class="tk-cut"></div><div style="padding:16px 20px 20px"><dl class="kv">' +
+      '<dt>วันที่เกิดเหตุ</dt><dd>' + esc(r.incidentDate) + '</dd><dt>วันที่รายงาน</dt><dd>' + esc(r.createdAt) + '</dd>' +
+      '<dt>ประเภท</dt><dd>' + esc(r.riskCategory) + '</dd><dt>ระดับ</dt><dd>' + esc(sevLabel(r.severity)) + '</dd>' +
+      '<dt>แผนกที่ต้องแก้ไข</dt><dd>' + esc(r.respDepts) + '</dd><dt>กำหนดแล้วเสร็จ</dt><dd>' + esc(r.dueDate || '-') + '</dd>' +
+      '<dt>วันที่ปิดเรื่อง</dt><dd>' + esc(r.closedAt || '-') + '</dd><dt>มาตรการแก้ไข</dt><dd>' +
+      (r.actionsTotal ? r.actionsDone + ' / ' + r.actionsTotal + ' มาตรการเสร็จแล้ว' : 'ยังไม่มี') + '</dd></dl></div></div>';
+  }).catch(function (e) { msg($('#trkOut'), 'err', esc(e.message)); });
+};
+
+/* ---------------- dashboard ---------------- */
+google.charts.load('current', { packages: ['corechart'] });
+google.charts.setOnLoadCallback(function () { chartsReady = true; });
+$('#dYear').onchange = loadDash;
+var MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+function loadDash() {
+  if (!B) return;
+  api('getDashboard', $('#dYear').value).then(function (d) {
+    var nm = 0, ms = 0; d.monthlyHarm['Near miss'].forEach(function (v) { nm += v; }); d.monthlyHarm['Miss'].forEach(function (v) { ms += v; });
+    var severe = ['E', 'F', 'G', 'H', 'I', '3', '4', '5'].reduce(function (a, k) { return a + (d.bySeverity[k] || 0); }, 0);
+    var sum = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
+    var gc = sum(d.monthlyGroup['คลินิก']), gg = sum(d.monthlyGroup['ทั่วไป']);
+    $('#dYearLbl').textContent = 'ปี ' + d.year;
+    $('#dnGroup').innerHTML = legend([['ความเสี่ยงทางคลินิก', gc, '#2A3C76'], ['ความเสี่ยงทั่วไป', gg, '#FE696E']]) + donut([[gc, '#2A3C76'], [gg, '#FE696E']], d.total, 'รายงาน');
+    var pct = nm + ms ? Math.round(nm * 1000 / (nm + ms)) / 10 : 0;
+    $('#dnHarm').innerHTML = legend([['Near miss', nm, '#89A0CF'], ['Miss', ms, '#FE696E']]) + donut([[nm, '#89A0CF'], [ms, '#FE696E']], pct + '%', 'Near miss');
+    $('#dStats').innerHTML = [
+      ['ระดับรุนแรง (E–I, 3–5)', severe, severe > 0], ['Sentinel (G–I)', (d.bySeverity.G || 0) + (d.bySeverity.H || 0) + (d.bySeverity.I || 0), (d.bySeverity.G || 0) + (d.bySeverity.H || 0) + (d.bySeverity.I || 0) > 0],
+      ['ยังไม่ปิดเรื่อง', d.open, false], ['เกินกำหนด', d.overdue, d.overdue > 0]
+    ].map(function (x) { return '<div class="stat' + (x[2] ? ' alert' : '') + '"><div class="n">' + esc(x[1]) + '</div><div class="l">' + esc(x[0]) + '</div></div>'; }).join('');
+    $('#kpiTbl').innerHTML = d.kpis.map(function (k) {
+      return '<div class="kpi"><div class="kno">' + k.no + '</div><div class="kmid"><div class="kn">' + esc(k.name) + '</div><div class="hint">เป้าหมาย ' + esc(k.target) + ' • ' + esc(k.detail) + '</div></div>' +
+        '<div class="kend"><div class="kv2">' + (k.value === null ? '–' : esc(k.value) + (k.unit === '%' ? '%' : k.unit ? ' ' + esc(k.unit) : '')) + '</div>' +
+        (k.pass === null ? '<span class="badge">ไม่มีข้อมูล</span>' : k.pass ? '<span class="badge b-ok">ผ่าน</span>' : '<span class="badge b-bad">ไม่ผ่าน</span>') + '</div></div>';
+    }).join('');
+    renderHeat(d.heatmap);
+    var draw = function () { drawCharts(d); };
+    if (chartsReady) draw(); else google.charts.setOnLoadCallback(draw);
+  }).catch(function (e) { alert(e.message); });
+}
+function legend(items) {
+  return '<div class="legend">' + items.map(function (x) { return '<div><i style="background:' + x[2] + '"></i>' + esc(x[0]) + '<b>' + x[1] + '</b></div>'; }).join('') + '</div>';
+}
+function donut(parts, center, label) {
+  var r = 46, C = 2 * Math.PI * r, tot = parts.reduce(function (a, p) { return a + p[0]; }, 0), off = 0;
+  var segs = tot ? parts.map(function (p) {
+    var len = p[0] / tot * C, s = '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="' + p[1] + '" stroke-width="14" stroke-dasharray="' + len + ' ' + (C - len) + '" stroke-dashoffset="' + (-off) + '"/>';
+    off += len; return s;
+  }).join('') : '';
+  return '<svg viewBox="0 0 120 120" width="132" height="132" style="flex:none"><g transform="rotate(-90 60 60)"><circle cx="60" cy="60" r="' + r + '" fill="none" stroke="#EEF0F6" stroke-width="14"/>' + segs + '</g>' +
+    '<text x="60" y="60" text-anchor="middle" font-family="Prompt, sans-serif" font-size="20" font-weight="600" fill="#1F2A4D">' + esc(center) + '</text>' +
+    '<text x="60" y="78" text-anchor="middle" font-family="Prompt, sans-serif" font-size="10" fill="#8A93AE">' + esc(label) + '</text></svg>';
+}
+function topN(obj, n) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n || 99); }
+function drawCharts(d) {
+  var base = { fontName: 'Sarabun', fontSize: 13, legend: { position: 'top', textStyle: { color: '#5A6585' } }, chartArea: { left: 40, right: 10, top: 40, bottom: 36 }, height: 280,
+    hAxis: { textStyle: { color: '#8A93AE' } }, vAxis: { textStyle: { color: '#8A93AE' }, gridlines: { color: '#EEF0F6' }, baselineColor: '#E6E9F2' }, bar: { groupWidth: '58%' } };
+  var t = [['เดือน', 'คลินิก', 'ทั่วไป']]; MONTHS.forEach(function (m, i) { t.push([m, d.monthlyGroup['คลินิก'][i], d.monthlyGroup['ทั่วไป'][i]]); });
+  new google.visualization.ColumnChart($('#chMonth')).draw(google.visualization.arrayToDataTable(t), Object.assign({}, base, { isStacked: true, colors: ['#2A3C76', '#FE696E'] }));
+  t = [['เดือน', 'Near miss', 'Miss']]; MONTHS.forEach(function (m, i) { t.push([m, d.monthlyHarm['Near miss'][i], d.monthlyHarm['Miss'][i]]); });
+  new google.visualization.LineChart($('#chHarm')).draw(google.visualization.arrayToDataTable(t), Object.assign({}, base, { colors: ['#89A0CF', '#FE696E'], pointSize: 6, lineWidth: 3, curveType: 'function' }));
+  t = [['ระดับ', 'จำนวน', { role: 'style' }]];
+  var col = { lv1: '#5BBF9A', lv2: '#F2C14E', lv3: '#F7934C', lv4: '#FE696E' };
+  Object.keys(d.bySeverity).forEach(function (k) { t.push([k, d.bySeverity[k], col[sevClass(k)]]); });
+  new google.visualization.ColumnChart($('#chSev')).draw(google.visualization.arrayToDataTable(t), Object.assign({}, base, { legend: 'none' }));
+  var bar = function (el, obj, n, color) {
+    var rows = topN(obj, n); if (!rows.length) { el.innerHTML = '<div class="hint">ไม่มีข้อมูล</div>'; return; }
+    var dt = google.visualization.arrayToDataTable([['รายการ', 'จำนวน']].concat(rows));
+    new google.visualization.BarChart(el).draw(dt, Object.assign({}, base, { legend: 'none', colors: [color], height: Math.max(260, rows.length * 30 + 60), chartArea: { left: 200, right: 20, top: 10, bottom: 30 }, vAxis: { textStyle: { color: '#4A5578', fontSize: 11 } } }));
+  };
+  bar($('#chCat'), d.byCategory, 20, '#2A3C76');
+  bar($('#chEvt'), d.byEventType, 20, '#89A0CF');
+  bar($('#chDept'), d.byRespDept, 10, '#FE696E');
+}
+function heatColor(L, I) { var s = L * I; return s >= 15 ? '#FE696E' : s >= 10 ? '#F7934C' : s >= 5 ? '#F2C14E' : '#5BBF9A'; }
+function renderHeat(g) {
+  var h = '<div class="heat">';
+  for (var I = 5; I >= 1; I--) {
+    h += '<div class="ax">I=' + I + '</div>';
+    for (var L = 1; L <= 5; L++) h += '<div style="background:' + heatColor(L, I) + ';color:#fff">' + (g[I - 1][L - 1] || '') + '</div>';
+  }
+  h += '<div class="ax"></div>'; for (var L2 = 1; L2 <= 5; L2++) h += '<div class="ax">L=' + L2 + '</div>';
+  $('#heat').innerHTML = h + '</div>' + legend([['ต่ำ (1–4)', '', '#5BBF9A'], ['ปานกลาง (5–9)', '', '#F2C14E'], ['สูง (10–14)', '', '#F7934C'], ['สูงมาก (15–25)', '', '#FE696E']]).replace('class="legend"', 'class="legend" style="flex-direction:row;flex-wrap:wrap;gap:14px;margin-top:12px"');
+}
+
+/* ---------------- auth ---------------- */
+function renderWho() {
+  $('#whoBox').classList.toggle('hidden', !USER);
+  $('#whoBox').innerHTML = USER ? '<div class="av">' + esc(String(USER.displayName || '?').charAt(0)) + '</div><div class="nm">' + esc(USER.displayName) +
+    '<small>' + esc(USER.role) + (USER.dept ? ' • ' + esc(USER.dept) : '') + '</small></div><button id="btnOut" title="ออกจากระบบ">' + IC.out + '</button>' : '';
+  if (USER) $('#btnOut').onclick = function () { api('logout', TOKEN); doLogoutLocal(); };
+}
+function doLogoutLocal() {
+  TOKEN = null; USER = null; try { sessionStorage.removeItem('rm_tok'); sessionStorage.removeItem('rm_user'); } catch (e) {}
+  renderWho(); showManage(); showPrint();
+}
+function showManage() {
+  $('#loginBox').classList.toggle('hidden', !!TOKEN); $('#mgBox').classList.toggle('hidden', !TOKEN);
+  if (TOKEN) loadIR();
+}
+$('#btnLogin').onclick = function () {
+  if (!$('#lgU').value.trim() || !$('#lgP').value) return msg($('#lgMsg'), 'err', 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
+  $('#lgMsg').innerHTML = '';
+  $('#confModal').classList.remove('hidden');
+};
+$('#btnConfNo').onclick = function () { $('#confModal').classList.add('hidden'); };
+$('#btnConfOk').onclick = function () {
+  $('#confModal').classList.add('hidden');
+  api('login', $('#lgU').value, $('#lgP').value).then(function (r) {
+    TOKEN = r.token; USER = r.user;
+    try { sessionStorage.setItem('rm_tok', TOKEN); sessionStorage.setItem('rm_user', JSON.stringify(USER)); } catch (e) {}
+    $('#lgP').value = ''; $('#lgMsg').innerHTML = ''; renderWho(); showManage(); showPrint();
+  }).catch(function (e) { msg($('#lgMsg'), 'err', esc(e.message)); });
+};
+$('#lgP').onkeydown = function (e) { if (e.key === 'Enter') $('#btnLogin').click(); };
+
+$$('.sub-tabs button').forEach(function (b) {
+  b.onclick = function () {
+    $$('.sub-tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    ['ir', 'capa', 'reg'].forEach(function (m) { $('#m-' + m).classList.toggle('hidden', m !== b.dataset.m); });
+    if (b.dataset.m === 'ir') loadIR(); if (b.dataset.m === 'capa') loadCapa(); if (b.dataset.m === 'reg') loadReg();
+  };
+});
+
+/* ---------------- IR list ---------------- */
+$('#btnLoad').onclick = loadIR;
+$('#fQ').onkeydown = function (e) { if (e.key === 'Enter') loadIR(); };
+function loadIR() {
+  var f = { year: $('#fYear').value, status: $('#fStatus').value, group: $('#fGroup').value, dept: $('#fDept').value, flag: $('#fFlag').value, q: $('#fQ').value };
+  api('getIncidents', TOKEN, f).then(function (r) {
+    $('#irCount').textContent = 'พบ ' + r.total + ' รายการ' + (r.total > r.rows.length ? ' (แสดง ' + r.rows.length + ')' : '');
+    $('#irList').innerHTML = r.rows.length ? r.rows.map(function (x) {
+      return '<div class="li" data-ir="' + esc(x.irNo) + '">' + sevDot(x.severity) + '<div class="mid"><div class="t">' + esc(x.irNo) + ' <span>· ' + esc(x.riskCategory) + '</span></div>' +
+        '<div class="s">' + esc(x.summary) + '</div><div class="m"><span>' + IC.cal + ' ' + esc(x.incidentDate) + '</span><span>' + IC.dept + ' ' + esc(x.respDepts || '-') + '</span>' +
+        (x.isSentinel ? '<span class="badge b-bad">Sentinel</span>' : '') +
+        (x.rcaRequired ? '<span class="badge ' + (x.rcaDone ? 'b-ok' : 'b-warn') + '">RCA' + (x.rcaDone ? ' ✓' : ' ค้าง') + '</span>' : '') + '</div></div>' +
+        '<div class="end">' + statusBadge(x.status) + '<div class="due' + (x.overdue ? ' over' : '') + '">' + (x.overdue ? 'เกินกำหนด ' : 'กำหนด ') + esc(x.dueDate) + '</div></div></div>';
+    }).join('') : '<div class="hint" style="text-align:center;padding:24px">ไม่พบรายการ</div>';
+  }).catch(function (e) { alert(e.message); });
+}
+$('#irList').onclick = function (e) { var li = e.target.closest('[data-ir]'); if (li) openIR(li.dataset.ir); };
+
+/* ---------------- IR detail ---------------- */
+function openModal(html) { $('#modalBox').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); }
+$('#modal').onclick = function (e) { if (e.target === this) closeModal(); };
+function openIR(ir) {
+  api('getIncident', TOKEN, ir).then(function (d) { CUR = d; renderIR(); }).catch(function (e) { alert(e.message); });
+}
+function renderIR() {
+  var i = CUR.incident, rca = CUR.rca || {}, isRM = USER.role !== 'DEPT';
+  var cats = B.lists['ประเภทความเสี่ยง'];
+  var kv = function (k, v) { return '<dt>' + k + '</dt><dd>' + esc(v || '-') + '</dd>'; };
+  var h = '<div class="mhead">' + sevDot(i.severity) + '<h2>' + esc(i.irNo) + '</h2>' + statusBadge(i.status) +
+    (i.isSentinel ? '<span class="badge b-bad">Sentinel</span>' : '') + (i.rcaRequired ? '<span class="badge b-warn">ต้องทำ RCA</span>' : '') +
+    '<button class="iconbtn right" id="btnPrintIr" title="พิมพ์แบบรายงานฉบับนี้">' + IC.print + '</button>' +
+    '<button class="iconbtn" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div>' +
+    '<div class="card"><h2 style="margin-bottom:12px">รายละเอียดเหตุการณ์</h2><dl class="kv">' + kv('วันที่/เวลาเกิดเหตุ', i.incidentDate + ' ' + (i.incidentTime || '') + ' ' + (i.shift || '')) + kv('รายงานเมื่อ', i.createdAt) +
+    kv('แผนกที่รายงาน', i.reportDept) + kv('ผู้รายงาน', i.reporterName) + kv('สถานที่', i.location) + kv('ผู้ป่วย', [i.patientType, i.hn ? 'HN ' + i.hn : ''].filter(Boolean).join(' • ')) +
+    kv('รายละเอียด', i.description) + kv('การแก้ไขเบื้องต้น', i.immediateAction) + kv('ประเภทเหตุการณ์', i.eventTypes) + kv('แผนกที่ต้องแก้ไข', i.respDepts) +
+    kv('ประเภทความเสี่ยง', i.riskCategory + ' (' + (i.riskGroup || '') + ')') + kv('ระดับความรุนแรง', sevLabel(i.severity) + ' • ' + (i.harmClass || '')) + kv('2P Safety Goals', i.safetyGoal) + '</dl></div>';
+
+  // review
+  h += '<div class="card"><h2 style="margin-bottom:12px">การทบทวนโดยทีมความเสี่ยง</h2><div class="grid">' +
+    (isRM ? '<div><label>ประเภทความเสี่ยง</label><select id="rvCat">' + opts(cats, i.riskCategory) + '</select></div>' +
+      '<div><label>ระดับความรุนแรง (ยืนยัน/ปรับ)</label><select id="rvSev">' + opts(sevAll().map(function (s) { return { v: s.code, t: s.label }; }), i.severity) + '</select></div>' +
+      '<div><label>2P Safety Goals</label><select id="rvGoal">' + opts(B.lists['2P Safety Goals'], i.safetyGoal) + '</select></div>' +
+      '<div><label>กำหนดแล้วเสร็จ</label><input type="date" id="rvDue" value="' + esc(i.dueDate) + '"></div>' : '') +
+    '<div><label>สถานะ</label><select id="rvStatus">' + opts(B.status, i.status, false) + '</select></div></div>' +
+    '<div class="field"><label>ความเห็น/ข้อเสนอแนะ</label><textarea id="rvNote">' + esc(i.reviewNote) + '</textarea></div>' +
+    '<div id="rvMsg"></div><button class="btn sm" id="btnRv" style="margin-top:12px">บันทึกการทบทวน</button>' +
+    '<span class="hint"> ผู้ทบทวน: ' + esc(i.reviewer || '-') + ' • แก้ไขล่าสุด ' + esc(i.updatedAt) + '</span></div>';
+
+  // RCA
+  var rc = (rca.rootCategories || '').split(/\s*,\s*/);
+  h += '<div class="card"><h2>การวิเคราะห์หาสาเหตุราก (RCA)' + (i.rcaRequired ? ' <span class="badge b-warn">จำเป็น</span>' : ' <span class="badge">ทำเพิ่มเติมได้</span>') + '</h2><div style="height:8px"></div>' +
+    (B.aiEnabled ? '<div class="row"><button class="btn sm sec" id="btnAi">🤖 ให้ AI ช่วยวิเคราะห์ (ร่าง)</button>' +
+      '<span class="hint">ระบบลบ HN/ชื่อ/เบอร์โทรก่อนส่งให้ Claude • ผลเป็นร่าง ทีมต้องทบทวนก่อนบันทึก • ถ้ากรอกช่องด้านล่างไว้บางส่วน AI จะนำไปประกอบด้วย</span></div><div id="aiBox"></div>'
+      : (USER.role === 'ADMIN' ? '<div class="hint">💡 เปิดใช้ AI ช่วยวิเคราะห์ได้ที่เมนูในชีต: ระบบความเสี่ยง HA → ตั้งค่า Claude API key</div>' : '')) +
+    '<div class="grid" style="margin-top:12px"><div><label>วันที่ทำ RCA</label><input type="date" id="rcDate" value="' + esc(rca.rcaDate || todayStr()) + '"></div>' +
+    '<div><label>ทีมวิเคราะห์</label><input id="rcTeam" value="' + esc(rca.team) + '" placeholder="เช่น PCT, ห้องยา, องค์กรแพทย์"></div></div>' +
+    '<label style="margin-top:12px">ลำดับเหตุการณ์ (Timeline)</label><textarea id="rcTimeline">' + esc(rca.timeline) + '</textarea>' +
+    '<label style="margin-top:12px">หมวดสาเหตุ (Fishbone)</label><div class="chips" id="rcCats">' +
+    B.rootCategories.map(function (c) { return '<span class="chip' + (rc.indexOf(c) >= 0 ? ' on' : '') + '" data-v="' + esc(c) + '">' + esc(c) + '</span>'; }).join('') + '</div>' +
+    '<label style="margin-top:12px">5 Whys</label><textarea id="rcWhy" placeholder="ทำไม 1 → ทำไม 2 → ...">' + esc(rca.fiveWhys) + '</textarea>' +
+    '<label style="margin-top:12px">สาเหตุราก (Root cause) <span class="req">*</span></label><textarea id="rcRoot">' + esc(rca.rootCauses) + '</textarea>' +
+    '<label style="margin-top:12px">ปัจจัยเอื้อ (Contributing factors)</label><textarea id="rcContrib">' + esc(rca.contributing) + '</textarea>' +
+    '<label style="margin-top:12px">บทเรียน/การเรียนรู้ที่จะเผยแพร่</label><textarea id="rcLesson">' + esc(rca.lessons) + '</textarea>' +
+    '<div id="rcMsg"></div><button class="btn sm" id="btnRca" style="margin-top:12px">บันทึก RCA</button>' +
+    (rca.createdBy ? '<span class="hint"> บันทึกโดย ' + esc(rca.createdBy) + ' • ' + esc(rca.updatedAt) + (rca.aiAssisted ? ' • AI ช่วยร่าง: ' + esc(rca.aiAssisted) : '') + '</span>' : '') + '</div>';
+
+  // CAPA
+  h += '<div class="card"><div class="row"><h2 style="margin:0">มาตรการแก้ไข/ป้องกัน (CAPA)</h2><button class="btn sm right" id="btnAddAct">+ เพิ่มมาตรการ</button></div>' +
+    '<div class="tbl" style="margin-top:10px"><table id="irCapaTbl">' + capaHead() + CUR.actions.map(capaRow).join('') + '</table></div></div>';
+  openModal(h);
+  if (AI[i.irNo]) renderAi(i);
+  $('#btnPrintIr').onclick = function () { closeModal(); goPage('print'); pickType('ir'); $('#rpIr').value = i.irNo; runReport(); };
+  if ($('#btnAi')) $('#btnAi').onclick = function () { runAi(i); };
+
+  $('#rcCats').onclick = function (e) { var c = e.target.closest('.chip'); if (c) c.classList.toggle('on'); };
+  $('#btnRv').onclick = function () {
+    var p = { status: $('#rvStatus').value, reviewNote: $('#rvNote').value };
+    if (isRM) { p.riskCategory = $('#rvCat').value; p.severity = $('#rvSev').value; p.safetyGoal = $('#rvGoal').value; p.dueDate = $('#rvDue').value; }
+    api('updateIncident', TOKEN, i.irNo, p).then(function (r) { CUR.incident = r; renderIR(); msg($('#rvMsg'), 'ok', 'บันทึกแล้ว'); loadIR(); })
+      .catch(function (e) { msg($('#rvMsg'), 'err', esc(e.message)); });
+  };
+  $('#btnRca').onclick = function () {
+    var d = { irNo: i.irNo, rcaDate: $('#rcDate').value, team: $('#rcTeam').value, timeline: $('#rcTimeline').value, rootCategories: chipVals($('#rcCats')),
+      fiveWhys: $('#rcWhy').value, rootCauses: $('#rcRoot').value, contributing: $('#rcContrib').value, lessons: $('#rcLesson').value,
+      aiAssisted: AI_USED[i.irNo] ? 'ใช่ (' + AI_USED[i.irNo] + ')' : '' };
+    api('saveRCA', TOKEN, d).then(function () { openIR(i.irNo); loadIR(); }).catch(function (e) { msg($('#rcMsg'), 'err', esc(e.message)); });
+  };
+  $('#btnAddAct').onclick = function () { capaForm({ irNo: i.irNo, ownerDept: (i.respDepts || '').split(',')[0].trim() }, function () { refreshActs(i.irNo); }); };
+  $('#irCapaTbl').onclick = function (e) {
+    var tr = e.target.closest('tr[data-act]'); if (!tr) return;
+    var a = CUR.actions.find(function (x) { return x.actionId === tr.dataset.act; }); capaForm(a, function () { refreshActs(i.irNo); });
+  };
+}
+/** โหลดเฉพาะตาราง CAPA ใหม่ — ไม่ล้างข้อความ RCA ที่ยังไม่ได้บันทึก */
+function refreshActs(irNo) {
+  api('getIncident', TOKEN, irNo).then(function (d) {
+    CUR.actions = d.actions;
+    if ($('#irCapaTbl')) $('#irCapaTbl').innerHTML = capaHead() + d.actions.map(capaRow).join('');
+  }).catch(function (e) { alert(e.message); });
+}
+
+/* ---------------- AI ช่วยวิเคราะห์ RCA ---------------- */
+function runAi(i) {
+  var b = $('#btnAi'); b.disabled = true; b.textContent = '⏳ กำลังวิเคราะห์… (ประมาณ 20–60 วินาที)';
+  var notes = { timeline: $('#rcTimeline').value, fiveWhys: $('#rcWhy').value, rootCauses: $('#rcRoot').value, contributing: $('#rcContrib').value };
+  api('aiAnalyzeRCA', TOKEN, i.irNo, notes).then(function (r) {
+    AI[i.irNo] = r; renderAi(i);
+  }, function (e) { msg($('#aiBox'), 'err', esc(e.message)); })
+    .then(function () { if ($('#btnAi')) { $('#btnAi').disabled = false; $('#btnAi').textContent = '🤖 วิเคราะห์ใหม่ด้วย AI'; } });
+}
+function renderAi(i) {
+  var a = AI[i.irNo], box = $('#aiBox'); if (!a || !box) return;
+  var li = function (arr, f) { return arr.length ? arr.map(f).join('') : '<li class="hint">-</li>'; };
+  var h = '<div class="ai"><div class="row"><b>🤖 ร่างจาก AI — ต้องทบทวนให้ตรงข้อเท็จจริงก่อนบันทึก</b><span class="hint right">' + esc(a.model) + ' • ' + esc(a.generatedAt) + '</span></div>' +
+    '<p style="margin:8px 0">' + esc(a.summary) + '</p>' +
+    (a.similarCount ? '<div class="hint">พบเหตุการณ์ประเภทเดียวกันในแผนกที่เกี่ยวข้อง ' + a.similarCount + ' ครั้งในช่วงที่ผ่านมา (ส่งให้ AI ประกอบแล้ว)</div>' : '') +
+    (a.severityCheck ? '<div class="msg warn">⚖️ ข้อสังเกตระดับความรุนแรง: ' + esc(a.severityCheck) + '</div>' : '') +
+    '<h4>สาเหตุรากที่เป็นไปได้</h4><ol>' + li(a.rootCauses, function (r) { return '<li><b>' + esc(r.cause) + '</b>' + (r.rationale ? '<div class="hint">' + esc(r.rationale) + '</div>' : '') + '</li>'; }) + '</ol>' +
+    (a.rootCategories.length ? '<div class="hint">หมวด Fishbone: ' + esc(a.rootCategories.join(', ')) + '</div>' : '') +
+    '<h4>คำถามที่ทีมควรตรวจสอบเพิ่มที่หน้างาน</h4><ul>' + li(a.questionsToVerify, function (q) { return '<li>' + esc(q) + '</li>'; }) + '</ul>' +
+    '<h4>มาตรการที่เสนอ (เรียงจากมาตรการระดับระบบ)</h4><div class="tbl" style="max-height:none"><table><tr><th>มาตรการ</th><th>ระดับ</th><th>แผนก</th><th></th></tr>' +
+    a.actions.map(function (x, k) {
+      return '<tr><td>' + esc(x.action) + (x.rationale ? '<div class="hint">' + esc(x.rationale) + '</div>' : '') + '</td><td>' + esc((x.strength || '').split(' ')[0]) +
+        '<div class="hint">' + esc(x.actionType) + '</div></td><td>' + esc(x.ownerDept || '-') + '</td><td><button class="btn sm sec" data-aiact="' + k + '">+ เพิ่มเป็น CAPA</button></td></tr>';
+    }).join('') + '</table></div>' +
+    '<h4>แนวทาง/มาตรฐานที่เกี่ยวข้อง</h4><ul>' + li(a.guidelines, function (g) { return '<li><b>' + esc(g.name) + '</b>' + (g.point ? ' — ' + esc(g.point) : '') + '</li>'; }) + '</ul>' +
+    (a.safetyGoal ? '<div class="hint">2P Safety Goal: ' + esc(a.safetyGoal) + '</div>' : '') +
+    '<div class="row" style="margin-top:12px"><button class="btn sm" id="btnAiApply">ใช้ร่างนี้เติมฟอร์ม RCA</button></div>' +
+    '<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">ดูข้อมูลที่ส่งให้ AI (ตรวจว่าไม่มีข้อมูลระบุตัวตน)</summary><pre>' + esc(a.sentText) + '</pre></details></div>';
+  box.innerHTML = h;
+  $('#btnAiApply').onclick = function () { applyAi(i); };
+  $$('button[data-aiact]', box).forEach(function (btn) {
+    btn.onclick = function () {
+      var x = a.actions[+btn.dataset.aiact];
+      capaForm({ irNo: i.irNo, action: x.action, actionType: x.actionType, strength: x.strength, ownerDept: x.ownerDept,
+        evidence: '', effectiveness: 'รอประเมิน' }, function () { refreshActs(i.irNo); btn.textContent = '✓ เพิ่มแล้ว'; btn.disabled = true; });
+    };
+  });
+}
+function applyAi(i) {
+  var a = AI[i.irNo];
+  var put = function (id, val) {
+    var el = $(id); val = String(val || '').trim(); if (!val) return;
+    var cur = el.value.trim();
+    el.value = cur && cur !== val ? cur + '\n\n--- ร่างจาก AI ---\n' + val : val;
+  };
+  put('#rcTimeline', a.timeline); put('#rcWhy', a.fiveWhys); put('#rcRoot', a.rootCausesText);
+  put('#rcContrib', a.contributing); put('#rcLesson', a.lessons);
+  $$('#rcCats .chip').forEach(function (c) { if (a.rootCategories.indexOf(c.dataset.v) >= 0) c.classList.add('on'); });
+  AI_USED[i.irNo] = a.model;
+  msg($('#rcMsg'), 'warn', 'เติมร่างจาก AI ลงฟอร์มแล้ว — กรุณาแก้ไขให้ตรงข้อเท็จจริงและให้ทีมยืนยัน ก่อนกด "บันทึก RCA"');
+  $('#rcTimeline').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+/* ---------------- CAPA ---------------- */
+function capaHead() { return '<tr><th>ID</th><th>IR/Risk</th><th>มาตรการ</th><th>ระดับ</th><th>ผู้รับผิดชอบ</th><th>กำหนด</th><th>สถานะ</th><th>ประสิทธิผล</th></tr>'; }
+function capaRow(a) {
+  return '<tr class="click" data-act="' + esc(a.actionId) + '"><td>' + esc(a.actionId) + '</td><td>' + esc(a.irNo || a.riskId) + '</td><td>' + esc(a.action) + '<div class="hint">' + esc(a.actionType) + '</div></td><td>' + esc(a.strength) +
+    '</td><td>' + esc(a.ownerDept) + '<div class="hint">' + esc(a.ownerName) + '</div></td><td' + (a.overdue ? ' style="color:var(--coral);font-weight:600"' : '') + '>' + esc(a.dueDate) +
+    '</td><td><span class="badge ' + (a.status === 'เสร็จสิ้น' ? 'b-ok' : a.overdue ? 'b-bad' : 'b-info') + '">' + esc(a.status) + '</span></td><td>' + esc(a.effectiveness) + '</td></tr>';
+}
+function capaForm(a, after) {
+  a = a || {};
+  var box = document.createElement('div');
+  box.className = 'modal'; box.style.zIndex = 25;
+  box.innerHTML = '<div class="box" style="max-width:640px"><div class="mhead"><h2>' + (a.actionId ? 'แก้ไขมาตรการ ' + esc(a.actionId) : 'เพิ่มมาตรการแก้ไข/ป้องกัน') + '</h2></div>' +
+    '<div class="grid"><div><label>IR No.</label><input id="caIr" value="' + esc(a.irNo) + '"></div><div><label>Risk ID (ถ้าเชื่อมทะเบียนความเสี่ยง)</label><input id="caRisk" value="' + esc(a.riskId) + '"></div></div>' +
+    '<label style="margin-top:12px">มาตรการ <span class="req">*</span></label><textarea id="caAct">' + esc(a.action) + '</textarea>' +
+    '<div class="grid" style="margin-top:8px"><div><label>ประเภท</label><select id="caType">' + opts(B.capaTypes, a.actionType) + '</select></div>' +
+    '<div><label>ความแข็งแรงของมาตรการ</label><select id="caStr">' + opts(B.capaStrength, a.strength) + '</select></div>' +
+    '<div><label>แผนกรับผิดชอบ</label><select id="caDept">' + opts(B.lists['แผนก'], a.ownerDept) + '</select></div>' +
+    '<div><label>ผู้รับผิดชอบ</label><input id="caOwner" value="' + esc(a.ownerName) + '"></div>' +
+    '<div><label>กำหนดเสร็จ</label><input type="date" id="caDue" value="' + esc(a.dueDate) + '"></div>' +
+    '<div><label>สถานะ</label><select id="caStatus">' + opts(B.capaStatus, a.status || 'รอดำเนินการ', false) + '</select></div>' +
+    '<div><label>ประเมินประสิทธิผล</label><select id="caEff">' + opts(['รอประเมิน', 'ได้ผล - ไม่เกิดซ้ำ', 'ได้ผลบางส่วน', 'ไม่ได้ผล - ต้องทบทวน'], a.effectiveness) + '</select></div></div>' +
+    '<label style="margin-top:12px">หลักฐาน/ผลการดำเนินการ</label><textarea id="caEv">' + esc(a.evidence) + '</textarea><div id="caMsg"></div>' +
+    '<div class="row" style="margin-top:16px"><button class="btn" id="caSave">บันทึก</button><button class="btn ghost" id="caCancel">ยกเลิก</button></div></div>';
+  document.body.appendChild(box);
+  $('#caCancel', box).onclick = function () { box.remove(); };
+  $('#caSave', box).onclick = function () {
+    var d = { actionId: a.actionId, irNo: $('#caIr', box).value, riskId: $('#caRisk', box).value, action: $('#caAct', box).value, actionType: $('#caType', box).value,
+      strength: $('#caStr', box).value, ownerDept: $('#caDept', box).value, ownerName: $('#caOwner', box).value, dueDate: $('#caDue', box).value,
+      status: $('#caStatus', box).value, effectiveness: $('#caEff', box).value, evidence: $('#caEv', box).value };
+    api('saveAction', TOKEN, d).then(function () { box.remove(); if (after) after(); }).catch(function (e) { msg($('#caMsg', box), 'err', esc(e.message)); });
+  };
+}
+var CAPA = [];
+$('#capaOpen').onchange = loadCapa;
+$('#btnCapaNew').onclick = function () { capaForm({}, loadCapa); };
+function loadCapa() {
+  api('getActions', TOKEN, { open: $('#capaOpen').checked }).then(function (rows) {
+    CAPA = rows;
+    $('#capaTbl').innerHTML = capaHead() + (rows.length ? rows.map(capaRow).join('') : '<tr><td colspan="8" class="hint">ไม่มีรายการ</td></tr>');
+  }).catch(function (e) { alert(e.message); });
+}
+$('#capaTbl').onclick = function (e) {
+  var tr = e.target.closest('tr[data-act]'); if (!tr) return;
+  capaForm(CAPA.find(function (x) { return x.actionId === tr.dataset.act; }), loadCapa);
+};
+
+/* ---------------- Risk Register ---------------- */
+var REG = [];
+$('#btnRegNew').onclick = function () { regForm({}); };
+function loadReg() {
+  api('getRegister', TOKEN).then(function (rows) {
+    REG = rows;
+    $('#regTbl').innerHTML = '<tr><th>ID</th><th>แผนก</th><th>ความเสี่ยง</th><th>ประเภท</th><th>L</th><th>I</th><th>คะแนน</th><th>ระดับ</th><th>IR ที่เกี่ยวข้อง</th><th>ทบทวนถัดไป</th></tr>' +
+      (rows.length ? rows.map(function (r) {
+        return '<tr class="click" data-rid="' + esc(r.riskId) + '"><td>' + esc(r.riskId) + '</td><td>' + esc(r.dept) + '</td><td>' + esc(r.riskName) + '<div class="hint">' + esc(r.prevention) + '</div></td><td>' + esc(r.category) +
+          '</td><td>' + esc(r.likelihood) + '</td><td>' + esc(r.impact) + '</td><td><b>' + esc(r.score) + '</b></td><td><span class="badge" style="background:' + heatColor(r.likelihood, r.impact) + ';color:#fff">' + esc(r.level) +
+          '</span></td><td>' + esc(r.linkedIr) + '</td><td>' + esc(r.reviewDate) + '</td></tr>';
+      }).join('') : '<tr><td colspan="10" class="hint">ยังไม่มีข้อมูล — กด "+ เพิ่มความเสี่ยง"</td></tr>');
+  }).catch(function (e) { alert(e.message); });
+}
+$('#regTbl').onclick = function (e) {
+  var tr = e.target.closest('tr[data-rid]'); if (!tr) return;
+  regForm(REG.find(function (x) { return x.riskId === tr.dataset.rid; }));
+};
+function regForm(r) {
+  r = r || {};
+  var lk = [{ v: 1, t: '1 - แทบไม่เกิด (< 1 ครั้ง/ปี)' }, { v: 2, t: '2 - ไม่บ่อย (1-2 ครั้ง/ปี)' }, { v: 3, t: '3 - เป็นครั้งคราว (ทุก 2-3 เดือน)' }, { v: 4, t: '4 - บ่อย (ทุกเดือน)' }, { v: 5, t: '5 - บ่อยมาก (ทุกสัปดาห์)' }];
+  var im = [{ v: 1, t: '1 - น้อยมาก (A / 1)' }, { v: 2, t: '2 - น้อย (B–C / 2)' }, { v: 3, t: '3 - ปานกลาง (D–E / 3)' }, { v: 4, t: '4 - สูง (F–G / 4)' }, { v: 5, t: '5 - สูงมาก (H–I / 5)' }];
+  openModal('<div class="mhead"><h2>' + (r.riskId ? 'ความเสี่ยง ' + esc(r.riskId) : 'เพิ่มความเสี่ยงในทะเบียน') + '</h2><button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div>' +
+    '<div class="grid" style="margin-top:10px"><div><label>แผนก/ทีม</label><select id="rgDept"' + (USER.role === 'DEPT' ? ' disabled' : '') + '>' + opts(B.lists['แผนก'], r.dept || USER.dept) + '</select></div>' +
+    '<div><label>ประเภทความเสี่ยง</label><select id="rgCat">' + opts(B.lists['ประเภทความเสี่ยง'], r.category) + '</select></div>' +
+    '<div><label>สถานะ</label><select id="rgStatus">' + opts(['ใช้งาน', 'เฝ้าระวัง', 'ควบคุมได้แล้ว', 'ยกเลิก'], r.status || 'ใช้งาน', false) + '</select></div></div>' +
+    '<label style="margin-top:12px">ความเสี่ยง <span class="req">*</span></label><input id="rgName" value="' + esc(r.riskName) + '" placeholder="เช่น การจ่ายยาผิดคน / ยา High Alert">' +
+    '<label style="margin-top:12px">สาเหตุ/ปัจจัยเสี่ยง</label><textarea id="rgCause">' + esc(r.cause) + '</textarea>' +
+    '<div class="grid" style="margin-top:8px"><div><label>โอกาสเกิด (Likelihood)</label><select id="rgL">' + opts(lk, r.likelihood || 3, false) + '</select></div>' +
+    '<div><label>ผลกระทบ (Impact)</label><select id="rgI">' + opts(im, r.impact || 3, false) + '</select></div>' +
+    '<div><label>คะแนน / ระดับ</label><div id="rgScore" style="padding:9px 0;font-weight:700"></div></div></div>' +
+    '<label style="margin-top:12px">มาตรการควบคุมที่มีอยู่</label><textarea id="rgCtl">' + esc(r.controls) + '</textarea>' +
+    '<label style="margin-top:12px">มาตรการป้องกันเพิ่มเติม</label><textarea id="rgPrev">' + esc(r.prevention) + '</textarea>' +
+    '<div class="grid" style="margin-top:8px"><div><label>ผู้รับผิดชอบ</label><input id="rgOwner" value="' + esc(r.owner) + '"></div><div><label>วันทบทวนถัดไป</label><input type="date" id="rgRev" value="' + esc(r.reviewDate) + '"></div></div>' +
+    '<div id="rgMsg"></div><div class="row" style="margin-top:16px"><button class="btn" id="rgSave">บันทึก</button><button class="btn ghost" onclick="closeModal()">ยกเลิก</button></div>');
+  var upd = function () {
+    var L = +$('#rgL').value, I = +$('#rgI').value, s = L * I;
+    var lv = s >= 15 ? 'สูงมาก' : s >= 10 ? 'สูง' : s >= 5 ? 'ปานกลาง' : 'ต่ำ';
+    $('#rgScore').innerHTML = '<span class="badge" style="background:' + heatColor(L, I) + ';color:#fff;font-size:14px;padding:8px 14px">' + s + ' — ' + lv + '</span>';
+  };
+  $('#rgL').onchange = upd; $('#rgI').onchange = upd; upd();
+  $('#rgSave').onclick = function () {
+    var d = { riskId: r.riskId, dept: $('#rgDept').value, category: $('#rgCat').value, status: $('#rgStatus').value, riskName: $('#rgName').value, cause: $('#rgCause').value,
+      likelihood: $('#rgL').value, impact: $('#rgI').value, controls: $('#rgCtl').value, prevention: $('#rgPrev').value, owner: $('#rgOwner').value, reviewDate: $('#rgRev').value };
+    api('saveRisk', TOKEN, d).then(function () { closeModal(); loadReg(); }).catch(function (e) { msg($('#rgMsg'), 'err', esc(e.message)); });
+  };
+}
+
+/* ---------------- พิมพ์ / ส่งออก ---------------- */
+var RP_TYPES = [
+  { t: 'incidents', n: 'ทะเบียนอุบัติการณ์', d: 'ทั้งหมด หรือแยกเดือน / ประเภท / ระดับ / แผนก', ic: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>' },
+  { t: 'summary', n: 'สรุปสถิติ แยกเดือน × ประเภท', d: 'ตารางไขว้รายเดือน 8 ตาราง พร้อมยอดรวม', ic: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>' },
+  { t: 'ir', n: 'แบบรายงานรายฉบับ (เลือกเลข IR)', d: 'ฉบับเต็ม + การทบทวน + RCA + CAPA + ช่องลงนาม', ic: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>' },
+  { t: 'rca', n: 'รายงาน RCA', d: 'สรุปการทำ RCA ทำแล้ว/ค้าง และรายละเอียดรายเรื่อง', ic: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v3l2 2"/>' },
+  { t: 'capa', n: 'ติดตามมาตรการ CAPA', d: 'มาตรการค้าง / เกินกำหนด สรุปรายแผนก', ic: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>' },
+  { t: 'kpi', n: 'ตัวชี้วัด (KPI)', d: '12 ตัวชี้วัด เทียบกับปีก่อน', ic: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>' },
+  { t: 'dept', n: 'สรุปรายแผนก', d: 'จำนวนรายงาน ระดับรุนแรง ค้าง เกินกำหนด', ic: '<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-6h6v6"/>' },
+  { t: 'register', n: 'ทะเบียนความเสี่ยง', d: 'Risk Register + Risk Matrix', ic: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>' }
+];
+var RP_CUR = 'incidents', REP = null, REP_P = null;
+function renderRpTypes() {
+  $('#rpTypes').innerHTML = RP_TYPES.map(function (x) {
+    return '<div class="rtype' + (x.t === RP_CUR ? ' on' : '') + '" data-t="' + x.t + '"><div class="ri"><svg class="i" viewBox="0 0 24 24">' + x.ic + '</svg></div><div><b>' + esc(x.n) + '</b><small>' + esc(x.d) + '</small></div></div>';
+  }).join('');
+  pickType(RP_CUR);
+}
+$('#rpTypes').onclick = function (e) { var c = e.target.closest('.rtype'); if (c) pickType(c.dataset.t); };
+function pickType(t) {
+  RP_CUR = t;
+  $$('#rpTypes .rtype').forEach(function (x) { x.classList.toggle('on', x.dataset.t === t); });
+  $$('#p-print [data-for]').forEach(function (el) { el.classList.toggle('hidden', el.dataset.for.split(' ').indexOf(t) < 0); });
+  $('#rpMsg').innerHTML = '';
+}
+function showPrint() {
+  $('#rpLogin').classList.toggle('hidden', !!TOKEN); $('#rpBox').classList.toggle('hidden', !TOKEN);
+  if (USER) $('#btnSheet').classList.toggle('hidden', USER.role === 'DEPT');
+}
+function rpParams() {
+  var v = function (id) { return $(id).value; };
+  return { type: RP_CUR, year: v('#rpYear'), month: v('#rpMonth'), groupBy: v('#rpGroupBy'), category: v('#rpCat'), group: v('#rpGroup'), dept: v('#rpDept'),
+    status: v('#rpStatus'), harm: v('#rpHarm'), severe: $('#rpSevere').checked, irList: v('#rpIr'), rcaScope: v('#rpRcaScope'), rcaState: v('#rpRcaState'),
+    detail: $('#rpDetail').checked, compact: $('#rpCompact').checked, capaState: v('#rpCapaState'), mask: $('#rpMask').checked };
+}
+$('#btnRp').onclick = runReport;
+$('#rpIr').onkeydown = function (e) { if (e.key === 'Enter') runReport(); };
+function runReport() {
+  var P = rpParams();
+  $('#btnRp').disabled = true; $('#rpLink').innerHTML = '';
+  api('getReport', TOKEN, P).then(function (rep) {
+    REP = rep; REP_P = P;
+    $('#pageStyle').textContent = '@page{size:A4 ' + (rep.orientation || 'landscape') + ';margin:12mm 10mm}';
+    $('#printArea').innerHTML = renderReport(rep);
+    $('#printArea').classList.remove('hidden'); $('#rpBar').classList.remove('hidden');
+    $('#rpTitle').textContent = rep.title;
+    $('#rpMsg').innerHTML = '';
+    setTimeout(function () { $('#rpBar').scrollIntoView({ behavior: 'smooth' }); }, 50);
+  }, function (e) { msg($('#rpMsg'), 'err', esc(e.message)); }).then(function () { $('#btnRp').disabled = false; });
+}
+function cell(v, numeric) {
+  var z = numeric && (v === 0 || v === '0');
+  return '<td' + (z ? ' class="z"' : '') + '>' + esc(v === null || v === undefined ? '' : v) + '</td>';
+}
+function renderReport(rep) {
+  var now = new Date(), ts = now.getDate() + ' ' + MONTHS_FULL[now.getMonth()] + ' ' + (now.getFullYear() + 543) + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ' น.';
+  var hosp = rep.hospital && rep.hospital !== 'โรงพยาบาล' ? rep.hospital : '';
+  var h = '<div class="doc-head"><div><div class="hh">' + esc(hosp ? hosp + ' • ' : '') + 'คณะกรรมการบริหารความเสี่ยง</div><h1>' + esc(rep.title) + '</h1><div>' + esc(rep.subtitle || '') + '</div></div>' +
+    '<div class="dr">พิมพ์เมื่อ ' + esc(ts) + '<br>โดย ' + esc(USER ? USER.displayName : '') + '</div></div>';
+  rep.sections.forEach(function (sec) {
+    if (sec.type === 'table') {
+      h += (sec.title ? '<h3>' + esc(sec.title) + '</h3>' : '') + '<div class="rt-wrap"><table class="rt' + (sec.numeric ? ' num' : '') + '"' + (sec.widths ? ' style="table-layout:fixed"' : '') + '>' +
+        (sec.widths ? '<colgroup>' + sec.widths.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup>' : '') + '<thead><tr>' +
+        sec.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        (sec.rows.length ? sec.rows.map(function (r) { return '<tr>' + r.map(function (v) { return cell(v, sec.numeric); }).join('') + '</tr>'; }).join('')
+          : '<tr><td colspan="' + sec.columns.length + '" style="text-align:center;color:#888">ไม่มีข้อมูล</td></tr>') + '</tbody>' +
+        (sec.foot ? '<tfoot><tr>' + sec.foot.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
+    } else if (sec.type === 'kv') {
+      h += (sec.title ? '<h3>' + esc(sec.title) + '</h3>' : '') + '<table class="kvt">' + sec.items.map(function (it) { return '<tr><th>' + esc(it[0]) + '</th><td>' + esc(it[1]) + '</td></tr>'; }).join('') + '</table>';
+    } else if (sec.type === 'text') {
+      h += (sec.title ? '<h3>' + esc(sec.title) + '</h3>' : '') + '<p style="margin:8px 0">' + esc(sec.text) + '</p>';
+    } else if (sec.type === 'sign') {
+      var sg = function (role) { return '<div>ลงชื่อ ..................................................<br>(..................................................)<br>' + role + '<br>วันที่ ........./........./.........</div>'; };
+      h += '<div class="signs">' + sg('ผู้รายงาน') + sg('หัวหน้าแผนก') + sg('ประธานคณะกรรมการบริหารความเสี่ยง') + '</div>';
+    } else if (sec.type === 'pagebreak') h += '<div class="pb"></div>';
+  });
+  return h + '<div class="doc-foot">เอกสารลับ — ใช้เพื่อการพัฒนาคุณภาพและความปลอดภัยเท่านั้น ห้ามเผยแพร่ (พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล)</div>';
+}
+$('#btnPrint').onclick = function () { window.print(); };
+function rpFileName(ext) {
+  var d = new Date();
+  return (REP.title + ' ' + (REP.subtitle || '')).replace(/[\\/:*?"<>|•]+/g, ' ').replace(/\s+/g, '_').slice(0, 80) + '_' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.' + ext;
+}
+function download(name, content, mime) {
+  var blob = new Blob([content], { type: mime }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+$('#btnCsv').onclick = function () {
+  if (!REP) return;
+  var q = function (v) { v = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var lines = [[REP.title], [REP.subtitle || ''], []];
+  REP.sections.forEach(function (sec) {
+    if (sec.type === 'table') { if (sec.title) lines.push([sec.title]); lines.push(sec.columns); sec.rows.forEach(function (r) { lines.push(r); }); if (sec.foot) lines.push(sec.foot); lines.push([]); }
+    else if (sec.type === 'kv') { if (sec.title) lines.push([sec.title]); sec.items.forEach(function (it) { lines.push(it); }); lines.push([]); }
+    else if (sec.type === 'text') { lines.push([sec.text]); lines.push([]); }
+  });
+  download(rpFileName('csv'), '﻿' + lines.map(function (r) { return r.map(q).join(','); }).join('\r\n'), 'text/csv;charset=utf-8');
+  msg($('#rpLink'), 'ok', 'ดาวน์โหลดไฟล์ CSV แล้ว — เปิดด้วย Excel ได้โดยตรง (ถ้าเบราว์เซอร์ไม่ดาวน์โหลด ให้ใช้ปุ่ม Google Sheet)');
+};
+$('#btnSheet').onclick = function () {
+  if (!REP_P) return;
+  var b = $('#btnSheet'); b.disabled = true;
+  api('exportReportSheet', TOKEN, REP_P).then(function (url) {
+    msg($('#rpLink'), 'ok', 'สร้าง Google Sheet แล้ว — <a href="' + esc(url) + '" target="_blank" rel="noopener">เปิดไฟล์</a> (ดาวน์โหลดเป็น .xlsx ได้จากเมนู ไฟล์ → ดาวน์โหลด)');
+  }, function (e) { msg($('#rpLink'), 'err', esc(e.message)); }).then(function () { b.disabled = false; });
+};
+
+/* ---------------- ทะเบียนอุบัติการณ์ (พนักงาน) ---------------- */
+var PUB = { loaded: false, offset: 0 };
+$('#btnPub').onclick = function () { loadPub(true); };
+$('#pQ').onkeydown = function (e) { if (e.key === 'Enter') loadPub(true); };
+['#pYear', '#pMonth', '#pCat', '#pDept', '#pStatus'].forEach(function (id) { $(id).onchange = function () { loadPub(true); }; });
+$('#btnPubMore').onclick = function () { loadPub(false); };
+function loadPub(reset) {
+  if (reset) PUB.offset = 0;
+  var f = { year: $('#pYear').value, month: $('#pMonth').value, category: $('#pCat').value, dept: $('#pDept').value, status: $('#pStatus').value,
+    q: $('#pQ').value, offset: PUB.offset, limit: 50 };
+  api('getPublicIncidents', f).then(function (r) {
+    PUB.loaded = true;
+    var html = r.rows.map(function (x) {
+      return '<div class="li" data-pir="' + esc(x.irNo) + '">' + sevDot(x.severity) + '<div class="mid"><div class="t">' + esc(x.irNo) + ' <span>· ' + esc(x.riskCategory) + '</span></div>' +
+        '<div class="s">' + esc(x.summary) + '</div><div class="m"><span>' + IC.cal + ' ' + esc(x.incidentDate) + '</span><span>' + IC.dept + ' ' + esc(x.respDepts || '-') + '</span></div></div>' +
+        '<div class="end">' + statusBadge(x.status) + '<span class="badge ' + (x.harmClass === 'Miss' ? 'b-bad' : 'b-ok') + '">' + esc(x.harmClass || '') + '</span></div></div>';
+    }).join('');
+    if (reset) $('#pubList').innerHTML = html || '<div class="hint" style="text-align:center;padding:24px">ไม่พบรายการ</div>';
+    else $('#pubList').insertAdjacentHTML('beforeend', html);
+    PUB.offset += r.rows.length;
+    $('#pCount').textContent = 'พบ ' + r.total + ' รายการ' + (r.total > PUB.offset ? ' (แสดง ' + PUB.offset + ')' : '');
+    $('#btnPubMore').classList.toggle('hidden', PUB.offset >= r.total);
+  }).catch(function (e) { msg($('#pubList'), 'err', esc(e.message)); });
+}
+$('#pubList').onclick = function (e) { var li = e.target.closest('[data-pir]'); if (li) openPub(li.dataset.pir); };
+function openPub(ir) {
+  api('getPublicIncident', ir).then(function (i) {
+    var kv = function (k, v) { return '<dt>' + k + '</dt><dd>' + esc(v || '-') + '</dd>'; };
+    openModal('<div class="mhead">' + sevDot(i.severity) + '<h2>' + esc(i.irNo) + '</h2>' + statusBadge(i.status) +
+      '<button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div>' +
+      '<div class="card"><h2 style="margin-bottom:12px">รายละเอียดเหตุการณ์</h2><dl class="kv">' +
+      kv('วันที่/เวลาเกิดเหตุ', [i.incidentDate, i.incidentTime, i.shift].filter(Boolean).join(' ')) + kv('รายงานเมื่อ', i.createdAt) +
+      kv('แผนกที่รายงาน', i.reportDept) + kv('สถานที่', i.location) + kv('ผู้ป่วย', i.patientType) +
+      kv('รายละเอียด', i.description) + kv('การแก้ไขเบื้องต้น', i.immediateAction) + kv('ประเภทเหตุการณ์', i.eventTypes) +
+      kv('แผนกที่ต้องแก้ไข', i.respDepts) + kv('ประเภทความเสี่ยง', i.riskCategory + (i.riskGroup ? ' (' + i.riskGroup + ')' : '')) +
+      kv('ระดับความรุนแรง', sevLabel(i.severity) + (i.harmClass ? ' • ' + i.harmClass : '')) + kv('2P Safety Goals', i.safetyGoal) + '</dl>' +
+      (i.masked ? '<div class="hint" style="margin-top:12px">🔒 ข้อมูลผู้รายงาน HN และชื่อบุคคลถูกปิดบังเพื่อคุ้มครองข้อมูลส่วนบุคคล</div>' : '') + '</div>');
+  }).catch(function (e) { alert(e.message); });
+}
+</script>
+</body>
+</html>
