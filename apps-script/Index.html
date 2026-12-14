@@ -427,6 +427,7 @@ table.cens td{padding:4px 6px}
 <!-- ================= รายงานอุบัติการณ์ ================= -->
 <section id="p-report">
   <form id="fReport" autocomplete="off">
+    <div id="outboxBar"></div>
     <div id="qrBanner"></div>
     <div class="card">
       <div class="secH"><span class="no">1</span><h2>เวลาและสถานที่</h2></div>
@@ -482,6 +483,7 @@ table.cens td{padding:4px 6px}
     </div>
     <div id="repMsg"></div>
     <div class="row" style="margin:6px 0 10px"><button class="btn accent" id="btnSubmit" type="submit" style="flex:1;max-width:420px">ส่งรายงาน</button><button class="btn ghost" type="reset">ล้างแบบฟอร์ม</button></div>
+    <p class="hint hidden" id="pdpaNote" style="margin:0 0 14px"></p>
   </form>
 </section>
 
@@ -782,8 +784,10 @@ function todayStr() { var d = new Date(); return d.getFullYear() + '-' + ('0' + 
 $('#nav').onclick = function (e) { var b = e.target.closest('button'); if (b) goPage(b.dataset.p); };
 
 /* ---------------- bootstrap ---------------- */
-api('getBootstrap').then(function (b) {
-  B = b;
+var BOOT_OFFLINE = false;
+function initBoot(b, offline) {
+  B = b; BOOT_OFFLINE = !!offline;
+  if (!offline) lsSet('rmBoot', JSON.stringify(b));
   $('#hName').textContent = 'ระบบบริหารความเสี่ยง'; if (b.hospital && b.hospital !== 'โรงพยาบาล') { $('#nHosp').textContent = b.hospital; $('#hName').nextElementSibling.textContent = b.hospital + ' • มาตรฐาน HA'; }
   $$('select[data-list]').forEach(function (s) { s.innerHTML = opts(b.lists[s.dataset.list] || []); });
   chips($('#cEvent'), b.lists['ประเภทเหตุการณ์'], 'eventTypes');
@@ -812,8 +816,15 @@ api('getBootstrap').then(function (b) {
   applyQrPrefill();
   $('#fReport').addEventListener('reset', function () { setTimeout(applyQrPrefill, 0); });
   handleDeepLink();
-  if (TOKEN) pushResync();
-}).catch(function (e) { alert('โหลดระบบไม่สำเร็จ: ' + e.message); });
+  initPdpaNote();
+  renderOutbox();
+  if (offline) msg($('#outboxBar'), 'warn', '📴 ออฟไลน์ — ยังกรอกและกดส่งรายงานได้ ระบบจะเก็บไว้ในเครื่องและส่งให้อัตโนมัติเมื่อมีสัญญาณ');
+  else { flushOutbox(); if (TOKEN) pushResync(); }
+}
+api('getBootstrap').then(function (b) { initBoot(b, false); }).catch(function (e) {
+  var c = null; try { c = JSON.parse(lsGet('rmBoot') || 'null'); } catch (x) { c = null; }
+  if (c && isNetErr(e)) initBoot(c, true); else alert('โหลดระบบไม่สำเร็จ: ' + e.message);
+});
 
 
 /* ---------------- Web Push (Firebase Cloud Messaging) ----------------
@@ -1510,6 +1521,73 @@ function runAiSum(year, force) {
   }).catch(function (e) { msg($('#aiSumOut'), 'err', esc(e.message)); });
 }
 
+
+/* ---------------- รอบ 5: คิวรายงานออฟไลน์ / PDPA ---------------- */
+function newCid() { return 'c' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
+function isNetErr(e) { return navigator.onLine === false || /Failed to fetch|NetworkError|Load failed|HTTP 0|network|เชื่อมต่อเซิร์ฟเวอร์ไม่ได้/i.test(String(e && e.message)); }
+function outbox() { try { return JSON.parse(lsGet('rmOutbox') || '[]'); } catch (e) { return []; } }
+function saveOutbox(q) { lsSet('rmOutbox', q.length ? JSON.stringify(q) : null); }
+function queueReport(d) {
+  d.queuedAt = new Date().toISOString();
+  var q = outbox(); q.push(d); saveOutbox(q);
+  if (outbox().length !== q.length) return msg($('#repMsg'), 'err', 'ส่งไม่ได้เพราะไม่มีอินเทอร์เน็ต และเบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูลชั่วคราว — กรุณาคัดลอกข้อความไว้ แล้วส่งใหม่เมื่อมีสัญญาณ');
+  $('#fReport').reset();
+  $('#repMsg').innerHTML = '<div class="ticket"><div class="tk-top"><div class="tk-ok" style="background:var(--warnbg,#FFF4DB);color:#9A6700">📮</div><h3>บันทึกรายงานไว้ในเครื่องแล้ว</h3>' +
+    '<div class="hint">ขณะนี้ไม่มีอินเทอร์เน็ต — ระบบจะส่งให้อัตโนมัติเมื่อกลับมาออนไลน์ (เปิดหน้านี้ค้างไว้ หรือเปิดใหม่ภายหลังจากเครื่องเดิม)<br>' +
+    'เลขที่รายงานจะแสดงด้านบนเมื่อส่งสำเร็จ • อย่าล้างข้อมูลเบราว์เซอร์ก่อนส่งสำเร็จ</div></div></div>';
+  renderOutbox();
+}
+var OUTBOX_SENT = [], OUTBOX_BUSY = false;
+function renderOutbox() {
+  var q = outbox(), h = '';
+  if (OUTBOX_SENT.length) h += '<div class="msg ok">✓ ส่งรายงานที่ค้างในเครื่องแล้ว — เลขที่: <b>' + OUTBOX_SENT.map(esc).join(', ') + '</b> (จดไว้เพื่อติดตามสถานะ) <a href="#" id="obDismiss">ปิด</a></div>';
+  if (q.length) h += '<div class="msg warn">📮 มีรายงานที่ยังไม่ได้ส่ง <b>' + q.length + '</b> เรื่อง (เก็บไว้ในเครื่องนี้) — ระบบจะส่งให้อัตโนมัติเมื่อมีสัญญาณ ' +
+    '<button type="button" class="btn sm sec" id="obSend" style="margin-left:6px">ส่งตอนนี้</button>' +
+    q.filter(function (x) { return x.err; }).map(function (x) { return '<div style="margin-top:6px">⚠️ ' + esc(String(x.description).slice(0, 40)) + '… : ' + esc(x.err) + ' <a href="#" data-obdel="' + esc(x.clientId) + '">ลบรายการนี้</a></div>'; }).join('') + '</div>';
+  if (!h && (BOOT_OFFLINE || navigator.onLine === false)) return;   // คงแถบ "ออฟไลน์" ไว้
+  $('#outboxBar').innerHTML = h;
+  if ($('#obSend')) $('#obSend').onclick = flushOutbox;
+  if ($('#obDismiss')) $('#obDismiss').onclick = function (e) { e.preventDefault(); OUTBOX_SENT = []; renderOutbox(); };
+  $$('#outboxBar [data-obdel]').forEach(function (a) { a.onclick = function (e) {
+    e.preventDefault(); if (!confirm('ลบรายงานที่ค้างนี้ออกจากเครื่อง? (ยังไม่ได้ส่ง)')) return;
+    saveOutbox(outbox().filter(function (x) { return x.clientId !== a.dataset.obdel; })); renderOutbox(); }; });
+}
+function flushOutbox() {
+  var q = outbox();
+  if (OUTBOX_BUSY || !q.length || navigator.onLine === false) return Promise.resolve();
+  OUTBOX_BUSY = true;
+  var i = 0;
+  function next() {
+    var cur = outbox()[i]; if (!cur) return Promise.resolve();
+    return api('submitIncident', cur).then(function (r) {
+      OUTBOX_SENT.push(r.irNo);
+      saveOutbox(outbox().filter(function (x) { return x.clientId !== cur.clientId; }));
+      return next();
+    }, function (e) {
+      if (isNetErr(e)) return;   // ยังไม่มีสัญญาณ → ลองใหม่ภายหลัง
+      var all = outbox(); all.forEach(function (x) { if (x.clientId === cur.clientId) x.err = e.message; }); saveOutbox(all); i++;
+      return next();
+    });
+  }
+  return next().then(function () { OUTBOX_BUSY = false; renderOutbox(); }, function () { OUTBOX_BUSY = false; renderOutbox(); });
+}
+window.addEventListener('online', function () {
+  if (BOOT_OFFLINE) api('getBootstrap').then(function (b) { B = b; BOOT_OFFLINE = false; lsSet('rmBoot', JSON.stringify(b)); $('#outboxBar').innerHTML = ''; renderOutbox(); flushOutbox(); }).catch(function () {});
+  else flushOutbox();
+});
+window.addEventListener('offline', function () { if (!outbox().length) msg($('#outboxBar'), 'warn', '📴 ออฟไลน์ — ยังกรอกและกดส่งรายงานได้ ระบบจะเก็บไว้ในเครื่องและส่งให้อัตโนมัติเมื่อมีสัญญาณ'); });
+setInterval(function () { if (outbox().length) flushOutbox(); }, 60000);
+function initPdpaNote() {
+  if (apiV() < 6) return;
+  $('#pdpaNote').innerHTML = '🔒 ข้อมูลในรายงานใช้เพื่อพัฒนาความปลอดภัยของผู้ป่วยเท่านั้น ไม่ใช้ลงโทษบุคคล • HN และชื่อจะถูกปกปิดในหน้าสาธารณะ/AI/การแจ้งเตือน' +
+    (B.retainYears ? ' และลบออกเมื่อปิดเรื่องครบ ' + B.retainYears + ' ปี' : '') + ' (พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล 2562)';
+  $('#pdpaNote').classList.remove('hidden');
+}
+// หน้าเว็บบน GitHub: ลงทะเบียน service worker ตั้งแต่เปิดหน้า เพื่อเก็บหน้าเว็บไว้ใช้ตอนออฟไลน์ (ไฟล์เดียวกับ Web Push)
+if (window.RM_API && 'serviceWorker' in navigator && /^https:|^http:\/\/(localhost|127\.0\.0\.1)/.test(location.href)) {
+  try { navigator.serviceWorker.register('firebase-messaging-sw.js' + (pushCfg() ? '?cfg=' + encodeURIComponent(JSON.stringify(fbCfg())) : ''), { scope: './' }).catch(function () {}); } catch (e) {}
+}
+
 /* ---------------- report form ---------------- */
 $('#deptFilter').oninput = function () {
   var q = this.value.trim(); $$('#cDept .chip').forEach(function (c) { c.classList.toggle('hidden', q && c.dataset.v.indexOf(q) < 0); });
@@ -1553,6 +1631,8 @@ $('#fReport').onsubmit = function (e) {
   if (f.dataset.phiOk !== '1') { var hits = phiScan(d.description + '\n' + d.immediateAction); if (hits.length) return phiWarn(hits); }
   f.dataset.phiOk = '';
   $('#btnSubmit').disabled = true;
+  d.clientId = newCid();
+  if (navigator.onLine === false || BOOT_OFFLINE) { queueReport(d); $('#btnSubmit').disabled = false; return; }
   api('submitIncident', d).then(function (r) {
     f.reset(); applyQrPrefill();
     $('#repMsg').innerHTML = '<div class="ticket"><div class="tk-top"><div class="tk-ok">✓</div><h3>ส่งรายงานเรียบร้อย</h3>' +
@@ -1563,7 +1643,7 @@ $('#fReport').onsubmit = function (e) {
       '<div class="big">' + esc(r.irNo) + '</div></div><div style="padding:0 20px 20px"><button type="button" class="btn sec block" id="btnGoTrack">ติดตามรายงานนี้</button></div></div>';
     $('#btnGoTrack').onclick = function () { $('#trkIr').value = r.irNo; goPage('track'); $('#btnTrack').click(); };
     setTimeout(function () { $('#repMsg').scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50);
-  }).catch(function (e) { msg($('#repMsg'), 'err', esc(e.message)); })
+  }).catch(function (e) { if (isNetErr(e)) queueReport(d); else msg($('#repMsg'), 'err', esc(e.message)); })
     .then(function () { $('#btnSubmit').disabled = false; });
 };
 
@@ -1588,8 +1668,10 @@ $('#btnTrack').onclick = function () {
 };
 
 /* ---------------- dashboard ---------------- */
-google.charts.load('current', { packages: ['corechart'] });
-google.charts.setOnLoadCallback(function () { chartsReady = true; });
+if (window.google && google.charts) {   // ออฟไลน์: ไม่มีกราฟ แต่หน้าอื่นใช้ได้
+  google.charts.load('current', { packages: ['corechart'] });
+  google.charts.setOnLoadCallback(function () { chartsReady = true; });
+}
 $('#dYear').onchange = loadDash;
 var MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 function loadDash() {
@@ -1614,7 +1696,7 @@ function loadDash() {
     }).join('');
     renderHeat(d.heatmap);
     var draw = function () { drawCharts(d); };
-    if (chartsReady) draw(); else google.charts.setOnLoadCallback(draw);
+    if (chartsReady) draw(); else if (window.google && google.charts) google.charts.setOnLoadCallback(draw);
   }).catch(function (e) { alert(e.message); });
 }
 function legend(items) {

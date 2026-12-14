@@ -17,7 +17,7 @@
  * ========================================================================= */
 const APP_NAME = 'ระบบบริหารความเสี่ยงและความปลอดภัย (HA)';
 const TZ = 'Asia/Bangkok';
-const API_VERSION = 5;  // เพิ่มทุกครั้งที่มีฟีเจอร์ใหม่ฝั่งเซิร์ฟเวอร์ — หน้าเว็บเปิดฟีเจอร์ตามเลขนี้
+const API_VERSION = 6;  // เพิ่มทุกครั้งที่มีฟีเจอร์ใหม่ฝั่งเซิร์ฟเวอร์ — หน้าเว็บเปิดฟีเจอร์ตามเลขนี้
 
 const SH = {
   INC: 'Incidents',        // ทะเบียนอุบัติการณ์ (IR)
@@ -52,7 +52,7 @@ const SCHEMA = {
     ['status', 'สถานะ'], ['reviewer', 'ผู้ทบทวน'], ['reviewNote', 'ความเห็นทีมความเสี่ยง'],
     ['dueDate', 'กำหนดแล้วเสร็จ'], ['closedAt', 'วันที่ปิดเรื่อง'], ['updatedAt', 'แก้ไขล่าสุด'],
     ['source', 'แหล่งข้อมูล'], ['rcaMeeting', 'วันนัดประชุม RCA'], ['feedback', 'ข้อความถึงผู้รายงาน'],
-    ['staffCare', 'การดูแลบุคลากร (Second victim)']
+    ['staffCare', 'การดูแลบุคลากร (Second victim)'], ['purgedAt', 'วันที่ลบข้อมูลระบุตัวตน (PDPA)']
   ],
   RCA: [
     ['irNo', 'IR No.'], ['rcaDate', 'วันที่ทำ RCA'], ['team', 'ทีมวิเคราะห์'], ['timeline', 'ลำดับเหตุการณ์'],
@@ -97,7 +97,7 @@ const SCHEMA = {
     ['detail', 'รายละเอียด'], ['severity', 'ระดับความรุนแรง (1-5)'], ['status', 'สถานะ'], ['ackAt', 'วันที่แจ้งรับเรื่อง'],
     ['investigation', 'ผลการตรวจสอบ'], ['response', 'การตอบกลับผู้ร้องเรียน'], ['respondedAt', 'วันที่ตอบกลับ'],
     ['outcome', 'ผลลัพธ์/ความพึงพอใจ'], ['irNo', 'IR ที่เกี่ยวข้อง'], ['dueDate', 'กำหนดตอบกลับ'], ['closedAt', 'วันที่ปิดเรื่อง'],
-    ['createdBy', 'ผู้บันทึก'], ['updatedAt', 'แก้ไขล่าสุด']
+    ['createdBy', 'ผู้บันทึก'], ['updatedAt', 'แก้ไขล่าสุด'], ['purgedAt', 'วันที่ลบข้อมูลระบุตัวตน (PDPA)']
   ],
   Lessons: [
     ['lessonId', 'รหัส'], ['title', 'หัวข้อ'], ['whatHappened', 'เกิดอะไรขึ้น'], ['why', 'ทำไมจึงเกิด'], ['whatChanged', 'สิ่งที่เปลี่ยนแปลง'],
@@ -204,6 +204,9 @@ const DEFAULT_SETTINGS = [
   ['COMPLAINT_ACK_DAYS', '1', 'ข้อร้องเรียน: ต้องแจ้งรับเรื่องภายในกี่วัน'],
   ['COMPLAINT_DUE_DAYS', '15', 'ข้อร้องเรียน: ต้องตอบกลับผู้ร้องเรียนภายในกี่วัน'],
   ['LESSON_PUSH', 'TRUE', 'แจ้งเตือนผู้ใช้ทุกคนเมื่อเผยแพร่บทเรียนใหม่ (TRUE/FALSE)'],
+  ['BACKUP_KEEP', '12', 'จำนวนไฟล์สำรองรายสัปดาห์ที่เก็บไว้ (ไฟล์เก่ากว่านี้ย้ายไปถังขยะ) — 0 = ไม่สำรอง'],
+  ['RETAIN_PHI_YEARS', '5', 'PDPA: ลบ HN/ชื่อผู้รายงาน/ข้อมูลผู้ร้องเรียน ของเรื่องที่ปิดแล้วเมื่อครบกี่ปี (สถิติและบทเรียนยังอยู่) — 0 = ไม่ลบ'],
+  ['RETAIN_LOG_YEARS', '3', 'PDPA: เก็บบันทึกการใช้งาน (AuditLog) กี่ปี — 0 = เก็บตลอด'],
   ['AI_PUBLIC_HOURLY', '20', 'จำนวนครั้ง/ชั่วโมง ที่พนักงาน (ไม่ต้องล็อกอิน) ใช้ AI ช่วยเลือกประเภท/ระดับในแบบรายงานได้ — 0 = ปิด']
 ];
 
@@ -282,6 +285,9 @@ function onOpen() {
     .addSeparator()
     .addItem('ตั้งค่า Web Push (กุญแจ Firebase)', 'uiSetFcmKey')
     .addItem('ทดสอบ Web Push (ส่งถึง ADMIN ทุกเครื่อง)', 'pushTestAdmins')
+    .addSeparator()
+    .addItem('สำรองข้อมูลตอนนี้ (Google Drive)', 'backupNow')
+    .addItem('ลบข้อมูลระบุตัวตนที่ครบระยะเก็บ (PDPA)', 'pdpaPurgeNow')
     .addToUi();
 }
 
@@ -386,6 +392,7 @@ function getBootstrap() {
     capaTypes: CAPA_TYPES,
     capaStrength: CAPA_STRENGTH,
     aiEnabled: aiReady_(s),
+    retainYears: Number(s.RETAIN_PHI_YEARS) || 0,
     rootCategories: ROOT_CATEGORIES,
     rcaLevels: splitList_(s.RCA_LEVELS),
     sentinelLevels: splitList_(s.SENTINEL_LEVELS),
@@ -411,10 +418,14 @@ function submitIncident(f) {
   if (!incDate) throw new Error('วันที่เกิดเหตุไม่ถูกต้อง');
   if (incDate.getTime() > Date.now() + 86400000) throw new Error('วันที่เกิดเหตุต้องไม่เป็นวันในอนาคต');
 
+  // รายงานจากคิวออฟไลน์อาจถูกส่งซ้ำ (ส่งถึงแล้วแต่สัญญาณหลุดก่อนได้คำตอบ) → ใช้ clientId กันซ้ำ
+  const cid = /^[\w-]{8,40}$/.test(String(f.clientId || '')) ? 'cid_' + f.clientId : '';
+  const cache = CacheService.getScriptCache();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   let saved = null, out = null;
   try {
+    if (cid) { const prev = cache.get(cid); if (prev) return Object.assign(JSON.parse(prev), { duplicate: true }); }
     const irNo = nextIrNo_();
     const now = new Date();
     const rec = {
@@ -447,6 +458,8 @@ function submitIncident(f) {
     saved = rec;
     out = { irNo: irNo, rcaRequired: rec.rcaRequired === 'ใช่', isSentinel: rec.isSentinel === 'ใช่',
       harmClass: rec.harmClass };
+    if (cid) cache.put(cid, JSON.stringify(out), 21600);
+    if (f.queuedAt) log_('public', 'SUBMIT_OFFLINE', irNo, 'บันทึกในเครื่องเมื่อ ' + clean_(f.queuedAt).slice(0, 25));
   } finally {
     lock.releaseLock();
   }
@@ -994,11 +1007,12 @@ function dailyDigest_() {
 function installTriggers() {
   requireOwner_();
   ScriptApp.getProjectTriggers().forEach(t => {
-    if (['dailyDigest', 'refreshReports'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+    if (['dailyDigest', 'refreshReports', 'weeklyMaintenance'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
+  ScriptApp.newTrigger('weeklyMaintenance').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(2).inTimezone(TZ).create();
   ScriptApp.newTrigger('dailyDigest').timeBased().everyDays(1).atHour(7).inTimezone(TZ).create();
   ScriptApp.newTrigger('refreshReports').timeBased().everyDays(1).atHour(1).inTimezone(TZ).create();
-  safeAlert_('ตั้งค่าเรียบร้อย:\n- สรุปงานค้างทางอีเมลทุกวัน 07:00 น.\n- ประมวลผล KPI/สรุปรายเดือนทุกวัน 01:00 น.');
+  safeAlert_('ตั้งค่าเรียบร้อย:\n- สรุปงานค้างทางอีเมลทุกวัน 07:00 น.\n- ประมวลผล KPI/สรุปรายเดือนทุกวัน 01:00 น.\n- สำรองข้อมูล + ลบข้อมูลระบุตัวตนที่ครบระยะเก็บ (PDPA) ทุกวันอาทิตย์ 02:00 น.');
 }
 
 /* =========================================================================
@@ -2930,4 +2944,109 @@ function aiMonthlySummary(token, yearBE, month, force) {
   append_(SH.AISUM, { month: key, result: JSON.stringify(result), model: r.model, createdBy: user.displayName, createdAt: new Date() });
   log_(user.username, 'AI_MONTHLY', key, r.model + ' in:' + (r.usage.input_tokens || 0) + ' out:' + (r.usage.output_tokens || 0));
   return { cached: false, month: key, result: result, model: r.model, createdBy: user.displayName, createdAt: fmtDT_(new Date()) };
+}
+
+/* =========================================================================
+ * 25) สำรองข้อมูลรายสัปดาห์ + นโยบายระยะเวลาเก็บข้อมูล (PDPA)
+ *   - weeklyMaintenance: ทริกเกอร์ทุกวันอาทิตย์ 02:00 น. (ติดตั้งจากเมนู 3)
+ *   - สำรอง = ทำสำเนาทั้งไฟล์ไว้ในโฟลเดอร์ "RM Backup" ของเจ้าของระบบ เก็บ BACKUP_KEEP ไฟล์ล่าสุด
+ *     ห้ามแชร์โฟลเดอร์นี้ (มีข้อมูลผู้ป่วยและรหัสผ่านที่เข้ารหัสแล้ว)
+ *   - PDPA: เรื่องที่ปิดแล้วครบ RETAIN_PHI_YEARS ปี → ลบ HN, ชื่อผู้รายงาน, ชื่อ/ช่องทางติดต่อผู้ร้องเรียน
+ *     และลบชื่อ/เลขที่หลุดอยู่ในข้อความ (deidentify_) — สถิติ ประเภท ระดับ RCA/CAPA ยังอยู่ครบ
+ *     ไฟล์สำรองเก่าจะหมดอายุตามรอบ จึงไม่มีข้อมูลที่ลบแล้วค้างเกิน BACKUP_KEEP สัปดาห์
+ * ========================================================================= */
+function weeklyMaintenance(e) {
+  requireOwner_(e);
+  const s = settings_();
+  try { backup_(s); } catch (x) { log_('system', 'BACKUP_ERROR', '', x.message); }
+  try { pdpaPurge_(s, new Date()); } catch (x) { log_('system', 'PDPA_ERROR', '', x.message); }
+}
+function backupNow() {
+  requireOwner_();
+  const r = backup_(settings_(), true);
+  safeAlert_('สำรองข้อมูลแล้ว: ' + r.name + '\nโฟลเดอร์: ' + r.folderUrl + '\nเก็บไว้ ' + r.kept + ' ไฟล์ล่าสุด' + (r.trashed ? ' (ย้ายไฟล์เก่า ' + r.trashed + ' ไฟล์ไปถังขยะ)' : '') +
+    '\n\n⚠️ ห้ามแชร์โฟลเดอร์นี้ — มีข้อมูลผู้ป่วย');
+}
+function backup_(s, force) {
+  const keep = Number(s.BACKUP_KEEP);
+  if (!(keep > 0) && !force) return null;
+  const props = PropertiesService.getScriptProperties();
+  const book = ss_();
+  let folder = null;
+  const fid = props.getProperty('BACKUP_FOLDER_ID');
+  if (fid) { try { folder = DriveApp.getFolderById(fid); if (folder.isTrashed && folder.isTrashed()) folder = null; } catch (x) { folder = null; } }
+  if (!folder) {
+    folder = DriveApp.createFolder('RM Backup — ' + (s.HOSPITAL_NAME || 'โรงพยาบาล'));
+    folder.setDescription && folder.setDescription('สำเนาสำรองระบบบริหารความเสี่ยง (อัตโนมัติ) — ห้ามแชร์: มีข้อมูลผู้ป่วย');
+    props.setProperty('BACKUP_FOLDER_ID', folder.getId());
+  }
+  const prefix = 'RM-backup ';
+  const name = prefix + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
+  DriveApp.getFileById(book.getId()).makeCopy(name, folder);
+  const files = [];
+  const it = folder.getFiles();
+  while (it.hasNext()) { const f = it.next(); if (String(f.getName()).indexOf(prefix) === 0) files.push(f); }
+  files.sort((a, b) => String(b.getName()).localeCompare(String(a.getName())));
+  const lim = Math.max(1, keep || 12);
+  let trashed = 0;
+  files.slice(lim).forEach(f => { f.setTrashed(true); trashed++; });
+  log_('system', 'BACKUP', name, 'เก็บ ' + Math.min(files.length, lim) + ' ไฟล์, ลบเก่า ' + trashed);
+  return { name: name, folderUrl: folder.getUrl(), kept: Math.min(files.length, lim), trashed: trashed };
+}
+
+function pdpaPurgeNow() {
+  requireOwner_();
+  const s = settings_();
+  const yrs = Number(s.RETAIN_PHI_YEARS);
+  if (!(yrs > 0)) { safeAlert_('ปิดการลบข้อมูลอยู่ (RETAIN_PHI_YEARS = 0 ในชีต Settings)'); return; }
+  const prev = pdpaPurge_(s, new Date(), true);
+  let go = true;
+  try {
+    const ui = SpreadsheetApp.getUi();
+    go = ui.alert('ลบข้อมูลระบุตัวตน (PDPA)', 'พบเรื่องที่ปิดแล้วเกิน ' + yrs + ' ปี: IR ' + prev.incidents + ' เรื่อง, ข้อร้องเรียน ' + prev.complaints + ' เรื่อง, บันทึกการใช้งานเก่า ' + prev.logs + ' แถว\n' +
+      'จะลบ HN / ชื่อ / ช่องทางติดต่อ ออก (สถิติยังอยู่) — ย้อนกลับไม่ได้ ยกเว้นกู้จากไฟล์สำรอง\n\nดำเนินการต่อ?', ui.ButtonSet.YES_NO) === ui.Button.YES;
+  } catch (x) { /* ไม่มีหน้าจอ → ดำเนินการ */ }
+  if (!go) return;
+  const r = pdpaPurge_(s, new Date());
+  safeAlert_('ลบข้อมูลระบุตัวตนแล้ว: IR ' + r.incidents + ' เรื่อง, ข้อร้องเรียน ' + r.complaints + ' เรื่อง, บันทึกการใช้งาน ' + r.logs + ' แถว');
+}
+function pdpaPurge_(s, now, dryRun) {
+  const yrs = Number(s.RETAIN_PHI_YEARS), out = { incidents: 0, complaints: 0, logs: 0 };
+  if (yrs > 0) {
+    const cut = new Date(now); cut.setFullYear(cut.getFullYear() - yrs);
+    const old = (d) => d instanceof Date && d < cut;
+    readAll_(SH.INC).forEach(r => {
+      if (r.purgedAt) return;
+      const closed = r.status === 'ปิดเรื่อง' || r.source === 'Legacy';
+      if (!closed || !old(r.closedAt instanceof Date ? r.closedAt : r.incidentDate)) return;
+      out.incidents++;
+      if (dryRun) return;
+      r.hn = ''; if (r.reporterName && r.reporterName !== '(ไม่ประสงค์ออกนาม)') r.reporterName = '(ลบตามนโยบาย PDPA)';
+      ['description', 'immediateAction', 'reviewNote', 'feedback'].forEach(k => { if (r[k]) r[k] = deidentify_(r[k]); });
+      r.purgedAt = now;
+      writeRow_(SH.INC, r._row, r);
+    });
+    readAll_(SH.CMP).forEach(c => {
+      if (c.purgedAt || c.status !== 'ปิดเรื่อง' || !old(c.closedAt instanceof Date ? c.closedAt : c.receivedAt)) return;
+      out.complaints++;
+      if (dryRun) return;
+      c.complainant = '(ลบตามนโยบาย PDPA)'; c.contact = '';
+      ['detail', 'investigation', 'response', 'outcome'].forEach(k => { if (c[k]) c[k] = deidentify_(c[k]); });
+      c.purgedAt = now;
+      writeRow_(SH.CMP, c._row, c);
+    });
+  }
+  const ly = Number(s.RETAIN_LOG_YEARS);
+  if (ly > 0) {
+    const lcut = new Date(now); lcut.setFullYear(lcut.getFullYear() - ly);
+    const sh = sheet_(SH.LOG), last = sh.getLastRow();
+    if (last > 1) {
+      const ts = sh.getRange(2, 1, last - 1, 1).getValues();
+      let n = 0; while (n < ts.length && ts[n][0] instanceof Date && ts[n][0] < lcut) n++;   // บันทึกเรียงตามเวลา → ลบจากบนลงล่าง
+      out.logs = n;
+      if (n && !dryRun) sh.deleteRows(2, n);
+    }
+  }
+  if (!dryRun && (out.incidents || out.complaints || out.logs)) log_('system', 'PDPA_PURGE', '', 'IR ' + out.incidents + ', ข้อร้องเรียน ' + out.complaints + ', log ' + out.logs);
+  return out;
 }

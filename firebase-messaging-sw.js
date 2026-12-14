@@ -9,8 +9,33 @@ importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-com
 var CFG = {};
 try { CFG = JSON.parse(new URL(self.location.href).searchParams.get('cfg') || '{}'); } catch (e) { CFG = {}; }
 
-self.addEventListener('install', function () { self.skipWaiting(); });
-self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
+/* เก็บหน้าเว็บไว้ใช้ตอนออฟไลน์ (network-first: มีเน็ตได้เวอร์ชันล่าสุดเสมอ, ไม่มีเน็ตใช้สำเนาล่าสุด)
+ * เก็บเฉพาะไฟล์ของเว็บนี้ (index.html, config.js, ไอคอน) — ไม่เก็บข้อมูลรายงานหรือคำตอบจาก API */
+var SHELL = 'rm-shell-v1';
+self.addEventListener('install', function (e) {
+  self.skipWaiting();
+  e.waitUntil(caches.open(SHELL).then(function (c) { return c.addAll(['./', 'config.js', 'manifest.webmanifest', 'icon-192.png']); }).catch(function () {}));
+});
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^rm-shell-/.test(k) && k !== SHELL; }).map(function (k) { return caches.delete(k); })); })
+    .then(function () { return self.clients.claim(); }));
+});
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin || /firebase-messaging-sw\.js/.test(req.url)) return;
+  var nav = req.mode === 'navigate';
+  e.respondWith(fetch(req).then(function (res) {
+    if (res && res.ok && res.type === 'basic') {
+      var cp = res.clone();
+      caches.open(SHELL).then(function (c) { return c.put(nav ? './' : req, cp); });
+    }
+    return res;
+  }).catch(function () {
+    return caches.open(SHELL).then(function (c) {
+      return (nav ? c.match('./') : c.match(req, { ignoreSearch: true })).then(function (r) { return r || Response.error(); });
+    });
+  }));
+});
 
 if (CFG.apiKey && CFG.messagingSenderId) {
   firebase.initializeApp(CFG);
