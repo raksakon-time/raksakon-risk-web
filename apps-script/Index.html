@@ -727,6 +727,7 @@ function pushInit() {
   var base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
   return loadScript(base + 'firebase-app-compat.js').then(function () { return loadScript(base + 'firebase-messaging-compat.js'); })
     .then(function () { return navigator.serviceWorker.register('firebase-messaging-sw.js?cfg=' + encodeURIComponent(JSON.stringify(fbCfg())), { scope: './' }); })
+    .then(waitActive)
     .then(function (reg) {
       PUSH.reg = reg;
       if (!firebase.apps.length) firebase.initializeApp(fbCfg());
@@ -734,6 +735,17 @@ function pushInit() {
       PUSH.msg.onMessage(function (p) { var d = (p && p.data) || {}; showToast(d.title, d.body, d.irNo, d.urgent === '1'); });
       return PUSH.msg;
     });
+}
+/* รอให้ service worker ติดตั้งเสร็จและ active ก่อนขอ token (ครั้งแรกจะยังเป็น installing) */
+function waitActive(reg) {
+  if (reg.active) return Promise.resolve(reg);
+  return new Promise(function (res, rej) {
+    var sw = reg.installing || reg.waiting, done = false;
+    var finish = function () { if (!done && reg.active) { done = true; res(reg); } };
+    var t = setTimeout(function () { if (!done) { done = true; reg.active ? res(reg) : navigator.serviceWorker.ready.then(res, rej); } }, 15000);
+    if (sw) sw.addEventListener('statechange', function () { if (sw.state === 'activated') { clearTimeout(t); finish(); } if (sw.state === 'redundant') { clearTimeout(t); done = true; rej(new Error('ติดตั้งตัวรับแจ้งเตือนไม่สำเร็จ ลองรีเฟรชแล้วกดใหม่')); } });
+    navigator.serviceWorker.ready.then(function () { clearTimeout(t); finish(); });
+  });
 }
 function pushGetToken() {
   return pushInit().then(function (m) { return m.getToken({ vapidKey: pushCfg().vapidKey, serviceWorkerRegistration: PUSH.reg }); })
