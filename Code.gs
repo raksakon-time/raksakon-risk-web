@@ -17,6 +17,7 @@
  * ========================================================================= */
 const APP_NAME = 'ระบบบริหารความเสี่ยงและความปลอดภัย (HA)';
 const TZ = 'Asia/Bangkok';
+const API_VERSION = 2;  // เพิ่มทุกครั้งที่มีฟีเจอร์ใหม่ฝั่งเซิร์ฟเวอร์ — หน้าเว็บเปิดฟีเจอร์ตามเลขนี้
 
 const SH = {
   INC: 'Incidents',        // ทะเบียนอุบัติการณ์ (IR)
@@ -44,7 +45,7 @@ const SCHEMA = {
     ['safetyGoal', '2P Safety Goals'], ['isSentinel', 'Sentinel'], ['rcaRequired', 'ต้องทำ RCA'],
     ['status', 'สถานะ'], ['reviewer', 'ผู้ทบทวน'], ['reviewNote', 'ความเห็นทีมความเสี่ยง'],
     ['dueDate', 'กำหนดแล้วเสร็จ'], ['closedAt', 'วันที่ปิดเรื่อง'], ['updatedAt', 'แก้ไขล่าสุด'],
-    ['source', 'แหล่งข้อมูล']
+    ['source', 'แหล่งข้อมูล'], ['rcaMeeting', 'วันนัดประชุม RCA'], ['feedback', 'ข้อความถึงผู้รายงาน']
   ],
   RCA: [
     ['irNo', 'IR No.'], ['rcaDate', 'วันที่ทำ RCA'], ['team', 'ทีมวิเคราะห์'], ['timeline', 'ลำดับเหตุการณ์'],
@@ -157,7 +158,10 @@ const DEFAULT_SETTINGS = [
   ['PUSH_SITE_URL', 'https://raksakon-time.github.io/raksakon-risk-web/', 'ที่อยู่หน้าเว็บที่เปิดเมื่อกดแจ้งเตือน'],
   ['PUSH_NEW_IR', 'TRUE', 'แจ้งเตือนเมื่อมีรายงานใหม่ → ทีม RM/ADMIN และหัวหน้าแผนกที่ต้องแก้ไข (TRUE/FALSE)'],
   ['PUSH_STATUS', 'TRUE', 'แจ้งเตือนหัวหน้าแผนกเมื่อสถานะ IR เปลี่ยน (TRUE/FALSE)'],
-  ['PUSH_DIGEST', 'TRUE', 'แจ้งเตือนสรุปงานค้างทุกเช้า พร้อมอีเมลสรุปรายวัน (TRUE/FALSE)']
+  ['PUSH_DIGEST', 'TRUE', 'แจ้งเตือนสรุปงานค้างทุกเช้า พร้อมอีเมลสรุปรายวัน (TRUE/FALSE)'],
+  ['RCA_REMIND_DAYS', '7,20,28', 'เตือนทำ RCA เมื่อผ่านไปกี่วันนับจากรายงาน (คั่นด้วย ,) — เกินกำหนดแล้วเตือนทุก 7 วัน'],
+  ['CHAIR_EMAILS', '', 'อีเมลประธาน/เลขาคณะกรรมการ รับสรุปประจำสัปดาห์ทุกวันจันทร์ (คั่นด้วย ,)'],
+  ['WEEKLY_SUMMARY', 'TRUE', 'ส่งสรุปประจำสัปดาห์ทุกวันจันทร์ 07:00 น. (TRUE/FALSE)']
 ];
 
 /* =========================================================================
@@ -182,7 +186,8 @@ function apiFunctions_() {
     login: login, logout: logout, getIncidents: getIncidents, getIncident: getIncident, updateIncident: updateIncident,
     saveRCA: saveRCA, saveAction: saveAction, getActions: getActions, getRegister: getRegister, saveRisk: saveRisk,
     aiAnalyzeRCA: aiAnalyzeRCA, getReport: getReport, exportReportSheet: exportReportSheet,
-    pushSubscribe: pushSubscribe, pushUnsubscribe: pushUnsubscribe, pushTest: pushTest, pushBroadcast: pushBroadcast
+    pushSubscribe: pushSubscribe, pushUnsubscribe: pushUnsubscribe, pushTest: pushTest, pushBroadcast: pushBroadcast,
+    getUsers: getUsers, saveUser: saveUser
   };
 }
 
@@ -338,7 +343,9 @@ function getBootstrap() {
     sentinelLevels: splitList_(s.SENTINEL_LEVELS),
     years: yearsAvailable_(),
     publicRegister: String(s.PUBLIC_REGISTER).toUpperCase() !== 'FALSE',
-    push: pushReady_(s)
+    push: pushReady_(s),
+    siteUrl: String(s.PUSH_SITE_URL || '').trim(),
+    apiVersion: API_VERSION
   };
 }
 
@@ -409,7 +416,14 @@ function trackIncident(irNo) {
     irNo: r.irNo, incidentDate: fmtD_(r.incidentDate), createdAt: fmtDT_(r.createdAt),
     riskCategory: r.riskCategory, severity: String(r.severity), status: r.status,
     respDepts: r.respDepts, dueDate: fmtD_(r.dueDate), closedAt: fmtD_(r.closedAt),
-    actionsTotal: acts.length, actionsDone: acts.filter(a => a.status === 'เสร็จสิ้น').length
+    actionsTotal: acts.length, actionsDone: acts.filter(a => a.status === 'เสร็จสิ้น').length,
+    // แจ้งผลกลับถึงผู้รายงาน — ผ่านการลบข้อมูลระบุตัวตนก่อนเสมอ (หน้านี้ไม่ต้องเข้าสู่ระบบ)
+    feedback: deidentify_(r.feedback).slice(0, 1000),
+    actions: acts.filter(a => a.status !== 'ยกเลิก').map(a => ({
+      action: deidentify_(a.action).slice(0, 200), status: a.status, strength: String(a.strength || '').split(' ')[0],
+      dueDate: fmtD_(a.dueDate), completedAt: fmtD_(a.completedAt) })),
+    rcaDone: !!rcaDoneSet_()[key],
+    lessons: r.status === 'ปิดเรื่อง' ? deidentify_((readAll_(SH.RCA).find(x => normIr_(x.irNo) === key) || {}).lessons).slice(0, 800) : ''
   };
 }
 
@@ -466,7 +480,7 @@ function login(username, password) {
     throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
   }
   const token = Utilities.getUuid();
-  const user = { username: u.username, displayName: u.displayName || u.username, role: String(u.role).toUpperCase(), dept: u.dept };
+  const user = { username: u.username, displayName: u.displayName || u.username, role: String(u.role).toUpperCase(), dept: joinList_(u.dept), iat: Date.now() };
   CacheService.getScriptCache().put('tok_' + token, JSON.stringify(user), 21600);
   log_(u.username, 'LOGIN', '', '');
   return { token: token, user: user };
@@ -478,14 +492,21 @@ function auth_(token, roles) {
   const raw = token && CacheService.getScriptCache().get('tok_' + token);
   if (!raw) throw new Error('SESSION_EXPIRED');
   const user = JSON.parse(raw);
+  // ผู้ดูแลแก้สิทธิ์/รหัสผ่านของผู้ใช้นี้หลังเข้าสู่ระบบ → ต้องเข้าสู่ระบบใหม่
+  const rev = Number(CacheService.getScriptCache().get('urev_' + String(user.username).toLowerCase()) || 0);
+  if (rev && (!user.iat || rev > user.iat)) throw new Error('SESSION_EXPIRED');
   if (roles && roles.indexOf(user.role) < 0) throw new Error('ไม่มีสิทธิ์ใช้งานส่วนนี้');
   return user;
 }
 
 function canSee_(user, r) {
   if (user.role === 'ADMIN' || user.role === 'RM') return true;
-  return r.reportDept === user.dept || splitList_(r.respDepts).indexOf(user.dept) >= 0;
+  return inDepts_(user, r.reportDept) || anyDept_(user, r.respDepts);
 }
+/** หัวหน้า 1 คนดูแลได้หลายแผนก — ช่องแผนกในชีต Users คั่นด้วย , */
+function deptsOf_(u) { return splitList_(u && u.dept); }
+function inDepts_(u, d) { return deptsOf_(u).indexOf(String(d || '').trim()) >= 0; }
+function anyDept_(u, list) { const ds = deptsOf_(u); return splitList_(list).some(d => ds.indexOf(d) >= 0); }
 
 /* =========================================================================
  * 6) API ทีมความเสี่ยง
@@ -515,7 +536,9 @@ function getIncidents(token, filter) {
       irNo: r.irNo, incidentDate: fmtD_(r.incidentDate), reportDept: r.reportDept, respDepts: r.respDepts,
       riskCategory: r.riskCategory, severity: String(r.severity), status: r.status,
       summary: String(r.description).slice(0, 140), rcaRequired: r.rcaRequired, isSentinel: r.isSentinel,
-      rcaDone: !!rcaSet[normIr_(r.irNo)], dueDate: fmtD_(r.dueDate),
+      rcaDone: !!rcaSet[normIr_(r.irNo)], dueDate: fmtD_(r.dueDate), rcaMeeting: fmtD_(r.rcaMeeting),
+      rcaLeft: (r.rcaRequired === 'ใช่' && !rcaSet[normIr_(r.irNo)] && r.status !== 'ปิดเรื่อง' && r.dueDate instanceof Date)
+        ? Math.round((startOfDay_(r.dueDate) - today) / 86400000) : null,
       overdue: r.status !== 'ปิดเรื่อง' && r.dueDate instanceof Date && r.dueDate < today
     }))
   };
@@ -536,7 +559,7 @@ function getIncident(token, irNo) {
 function updateIncident(token, irNo, patch) {
   const user = auth_(token, ['ADMIN', 'RM', 'DEPT']);
   const s = settings_();
-  let changed = null, result = null;
+  let changed = null, result = null, newMeet = null;
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const key = normIr_(irNo);
@@ -545,14 +568,14 @@ function updateIncident(token, irNo, patch) {
     if (!canSee_(user, r)) throw new Error('ไม่มีสิทธิ์แก้ไขรายงานนี้');
     // หัวหน้าแผนกแก้ได้เฉพาะสถานะ/ความเห็น ; ทีม RM แก้การจัดระดับได้
     const allowed = (user.role === 'DEPT')
-      ? ['status', 'reviewNote']
-      : ['status', 'reviewNote', 'riskCategory', 'severity', 'eventTypes', 'respDepts', 'safetyGoal', 'dueDate', 'patientType', 'hn'];
+      ? ['status', 'reviewNote', 'rcaMeeting', 'feedback']
+      : ['status', 'reviewNote', 'rcaMeeting', 'feedback', 'riskCategory', 'severity', 'eventTypes', 'respDepts', 'safetyGoal', 'dueDate', 'patientType', 'hn'];
     const before = {};
-    const oldStatus = r.status;
+    const oldStatus = r.status, oldMeet = r.rcaMeeting instanceof Date ? r.rcaMeeting.getTime() : 0;
     allowed.forEach(k => {
       if (patch[k] === undefined) return;
       before[k] = r[k];
-      if (k === 'dueDate') r[k] = parseDate_(patch[k]) || '';
+      if (k === 'dueDate' || k === 'rcaMeeting') r[k] = parseDate_(patch[k]) || '';
       else if (k === 'eventTypes' || k === 'respDepts') r[k] = joinList_(patch[k]);
       else r[k] = clean_(patch[k]);
     });
@@ -571,9 +594,11 @@ function updateIncident(token, irNo, patch) {
     writeRow_(SH.INC, r._row, r);
     log_(user.username, 'UPDATE_IR', r.irNo, JSON.stringify(before).slice(0, 400));
     changed = oldStatus !== r.status ? { r: r, oldStatus: oldStatus } : null;
+    newMeet = r.rcaMeeting instanceof Date && r.rcaMeeting.getTime() !== oldMeet ? r : null;
     result = ser_(r);
   } finally { lock.releaseLock(); }
   if (changed) { try { pushStatusChange_(changed.r, changed.oldStatus, user, s); } catch (e) { log_('system', 'PUSH_ERROR', changed.r.irNo, e.message); } }
+  if (newMeet) { try { notifyRcaMeeting_(newMeet, user, s); } catch (e) { log_('system', 'PUSH_ERROR', newMeet.irNo, e.message); } }
   return result;
 }
 
@@ -623,7 +648,7 @@ function saveAction(token, d) {
     ['irNo', 'riskId', 'action', 'actionType', 'strength', 'ownerDept', 'ownerName', 'evidence', 'effectiveness']
       .forEach(k => { if (d[k] !== undefined) rec[k] = clean_(d[k]); });
     if (!clean_(rec.action)) throw new Error('กรุณาระบุมาตรการ');
-    if (user.role === 'DEPT' && !isNew && rec.ownerDept !== user.dept) throw new Error('ไม่มีสิทธิ์แก้ไขมาตรการของแผนกอื่น');
+    if (user.role === 'DEPT' && !isNew && !inDepts_(user, rec.ownerDept)) throw new Error('ไม่มีสิทธิ์แก้ไขมาตรการของแผนกอื่น');
     if (d.dueDate !== undefined) rec.dueDate = parseDate_(d.dueDate) || '';
     rec.status = CAPA_STATUS.indexOf(d.status) >= 0 ? d.status : (rec.status || 'รอดำเนินการ');
     rec.completedAt = rec.status === 'เสร็จสิ้น' ? (rec.completedAt instanceof Date ? rec.completedAt : new Date()) : '';
@@ -639,7 +664,7 @@ function getActions(token, filter) {
   filter = filter || {};
   const today = startOfDay_(new Date());
   let rows = readAll_(SH.CAPA);
-  if (user.role === 'DEPT') rows = rows.filter(a => a.ownerDept === user.dept);
+  if (user.role === 'DEPT') rows = rows.filter(a => inDepts_(user, a.ownerDept));
   if (filter.open) rows = rows.filter(a => a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก');
   return rows.map(a => Object.assign(ser_(a), {
     overdue: a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก' && a.dueDate instanceof Date && a.dueDate < today
@@ -651,7 +676,7 @@ function getRegister(token) {
   const user = auth_(token);
   const inc = readAll_(SH.INC);
   return readAll_(SH.REG)
-    .filter(r => user.role !== 'DEPT' || r.dept === user.dept)
+    .filter(r => user.role !== 'DEPT' || inDepts_(user, r.dept))
     .map(r => {
       const o = ser_(r);
       o.linkedIr = inc.filter(i => String(i.riskCategory) === String(r.category) &&
@@ -665,12 +690,12 @@ function saveRisk(token, d) {
   if (!clean_(d.riskName)) throw new Error('กรุณาระบุชื่อความเสี่ยง');
   const L = Number(d.likelihood), I = Number(d.impact);
   if (!(L >= 1 && L <= 5 && I >= 1 && I <= 5)) throw new Error('โอกาสเกิดและผลกระทบต้องเป็น 1-5');
-  if (user.role === 'DEPT') d.dept = user.dept;
+  if (user.role === 'DEPT' && !inDepts_(user, d.dept)) d.dept = deptsOf_(user)[0] || '';
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const all = readAll_(SH.REG);
     let rec = d.riskId ? all.find(r => r.riskId === d.riskId) : null;
-    if (rec && user.role === 'DEPT' && rec.dept !== user.dept) throw new Error('ไม่มีสิทธิ์');
+    if (rec && user.role === 'DEPT' && !inDepts_(user, rec.dept)) throw new Error('ไม่มีสิทธิ์');
     const isNew = !rec;
     if (isNew) {
       const n = all.reduce((m, r) => Math.max(m, Number(String(r.riskId).replace(/\D/g, '')) || 0), 0) + 1;
@@ -864,7 +889,7 @@ function recipients_(s, depts) {
   readAll_(SH.USERS).forEach(u => {
     if (!u.email || String(u.active).toUpperCase() === 'FALSE') return;
     const role = String(u.role).toUpperCase();
-    if (role === 'ADMIN' || role === 'RM' || (role === 'DEPT' && depts.indexOf(u.dept) >= 0)) set[u.email] = 1;
+    if (role === 'ADMIN' || role === 'RM' || (role === 'DEPT' && depts.some(d => inDepts_(u, d)))) set[u.email] = 1;
   });
   return Object.keys(set).filter(e => /@/.test(e));
 }
@@ -883,6 +908,8 @@ function dailyDigest_() {
   const rcaPending = inc.filter(r => r.rcaRequired === 'ใช่' && !rcaSet[normIr_(r.irNo)] && r.status !== 'ปิดเรื่อง');
   const overdue = inc.filter(r => r.status !== 'ปิดเรื่อง' && r.dueDate instanceof Date && r.dueDate < today && r.source !== 'Legacy');
   const capaOver = readAll_(SH.CAPA).filter(a => a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก' && a.dueDate instanceof Date && a.dueDate < today);
+  try { rcaReminders_(s, rcaPending, today); } catch (e) { log_('system', 'RCA_REMIND_ERROR', '', e.message); }
+  try { if (Utilities.formatDate(today, TZ, 'u') === '1') weeklySummary_(s, inc, rcaSet, today); } catch (e) { log_('system', 'WEEKLY_ERROR', '', e.message); }
   if (!pendingNew.length && !rcaPending.length && !overdue.length && !capaOver.length) return;
   try { pushDigest_(s, pendingNew, rcaPending, overdue, capaOver); } catch (e) { log_('system', 'PUSH_ERROR', 'digest', e.message); }
   const to = recipients_(s, []);
@@ -1209,7 +1236,7 @@ function deidentify_(text) {
   // คำนำหน้าบุคลากร
   t = t.replace(/(นพ\.|พญ\.|ภก\.|ภญ\.|ทพ\.|ทญ\.|พว\.|ดร\.)\s*[^\s,()\/]+(?:\s+[^\s,()\/0-9]+)?/g, '$1 [ชื่อถูกลบ]');
   t = t.replace(/(พยาบาล|เภสัชกร|แพทย์)\s+([ก-๙]{2,})(?=\s|$)/g, '$1 [ชื่อถูกลบ]');
-  t = t.replace(/คุณ(?!ภาพ|ค่า|สมบัติ|ลักษณะ|ธรรม|วุฒิ)\s?[ก-๙A-Za-z]+(?:[ \t]+[ก-๙]{2,}(?=\s|$))?/g, 'คุณ[ชื่อถูกลบ]');
+  t = t.replace(/(?<!ขอบ|ทุน|บุญ|พระ)คุณ(?!ภาพ|ค่า|สมบัติ|ลักษณะ|ธรรม|วุฒิ|ประโยชน์|ครู|ยาย|ตา|แม่|พ่อ)\s?[ก-๙A-Za-z]+(?:[ \t]+[ก-๙]{2,}(?=\s|$))?/g, 'คุณ[ชื่อถูกลบ]');
   return t;
 }
 
@@ -1494,7 +1521,7 @@ function buildReport_(user, p) {
   const mask = p.mask !== false && p.mask !== 'false';
   const allInc = readAll_(SH.INC).filter(r => canSee_(user, r));
   const rcaMap = {}; readAll_(SH.RCA).forEach(r => rcaMap[normIr_(r.irNo)] = r);
-  const capa = readAll_(SH.CAPA).filter(a => user.role !== 'DEPT' || a.ownerDept === user.dept || canSeeIr_(user, a.irNo, allInc));
+  const capa = readAll_(SH.CAPA).filter(a => user.role !== 'DEPT' || inDepts_(user, a.ownerDept) || canSeeIr_(user, a.irNo, allInc));
   const periodTxt = 'ปี ' + year + (month ? ' เดือน' + MONTHS_TH[month - 1] : '');
   const inPeriod = r => yearOf_(r) === year && (!month || monthOf_(r) === month - 1);
   const filt = rows => rows.filter(r =>
@@ -1671,7 +1698,7 @@ function buildReport_(user, p) {
 
   /* ---------- 7) ทะเบียนความเสี่ยง ---------- */
   if (type === 'register') {
-    const reg = readAll_(SH.REG).filter(r => (user.role !== 'DEPT' || r.dept === user.dept) && (!p.dept || r.dept === p.dept) && r.status !== 'ยกเลิก')
+    const reg = readAll_(SH.REG).filter(r => (user.role !== 'DEPT' || inDepts_(user, r.dept)) && (!p.dept || r.dept === p.dept) && r.status !== 'ยกเลิก')
       .sort((a, b) => Number(b.score) - Number(a.score));
     const grid = [5, 4, 3, 2, 1].map(I => ['ผลกระทบ ' + I].concat([1, 2, 3, 4, 5].map(L => reg.filter(r => Number(r.likelihood) === L && Number(r.impact) === I).length || '')));
     return { title: 'ทะเบียนความเสี่ยง (Risk Register)', subtitle: p.dept || 'ทุกแผนก', orientation: 'landscape', hospital: s.HOSPITAL_NAME, sections: [
@@ -1893,7 +1920,7 @@ function sendPush_(targets, msg, s) {
 function pushNewIncident_(rec, s) {
   if (!rec || !pushOn_(s, 'PUSH_NEW_IR')) return;
   const depts = splitList_(rec.respDepts);
-  const targets = pushTargets_(u => isRmRole_(u) || (u.role === 'DEPT' && depts.indexOf(u.dept) >= 0));
+  const targets = pushTargets_(u => isRmRole_(u) || (u.role === 'DEPT' && depts.some(d => inDepts_(u, d))));
   const sentinel = rec.isSentinel === 'ใช่', rca = rec.rcaRequired === 'ใช่';
   const title = (sentinel ? '🚨 Sentinel ' : rca ? '⚠️ IR ใหม่ ' : '🆕 IR ใหม่ ') + rec.irNo + ' · ระดับ ' + rec.severity;
   const body = rec.riskCategory + ' • ' + (rec.harmClass || '') + '\nแผนกที่ต้องแก้ไข: ' + (rec.respDepts || '-') +
@@ -1907,7 +1934,7 @@ function pushStatusChange_(r, oldStatus, actor, s) {
   if (!pushOn_(s, 'PUSH_STATUS')) return;
   const depts = splitList_(r.respDepts);
   const me = String(actor.username).toLowerCase();
-  const targets = pushTargets_(u => u.role === 'DEPT' && depts.indexOf(u.dept) >= 0 && String(u.username).toLowerCase() !== me);
+  const targets = pushTargets_(u => u.role === 'DEPT' && depts.some(d => inDepts_(u, d)) && String(u.username).toLowerCase() !== me);
   if (!targets.length) return;
   const res = sendPush_(targets, {
     title: 'อัปเดต ' + r.irNo + ': ' + r.status,
@@ -1923,13 +1950,13 @@ function pushDigest_(s, pendingNew, rcaPending, overdue, capaOver) {
   const targets = pushTargets_(u => isRmRole_(u) || u.role === 'DEPT');
   const byUser = {};
   targets.forEach(t => { const k = t.user.username; (byUser[k] = byUser[k] || { u: t.user, list: [] }).list.push(t); });
-  const inDept = (d) => (r) => splitList_(r.respDepts).indexOf(d) >= 0;
+  const inDept = (u) => (r) => anyDept_(u, r.respDepts);
   let total = { sent: 0, failed: 0, removed: 0 };
   Object.keys(byUser).forEach(k => {
     const u = byUser[k].u;
-    const f = isRmRole_(u) ? (() => true) : inDept(u.dept);
+    const f = isRmRole_(u) ? (() => true) : inDept(u);
     const n = [pendingNew.filter(f).length, rcaPending.filter(f).length, overdue.filter(f).length,
-      capaOver.filter(a => isRmRole_(u) || String(a.ownerDept).trim() === u.dept).length];
+      capaOver.filter(a => isRmRole_(u) || inDepts_(u, a.ownerDept)).length];
     if (!n.some(x => x > 0)) return;
     const parts = [];
     if (n[0]) parts.push('IR ใหม่ยังไม่รับเรื่อง ' + n[0]);
@@ -2035,4 +2062,142 @@ function pushTestAdmins() {
     const r = sendPush_(t, { title: '🔔 ทดสอบจากเมนูผู้ดูแล', body: 'Web Push ทำงานปกติ', tag: 'test' });
     safeAlert_('ส่งสำเร็จ ' + r.sent + ' เครื่อง • ไม่สำเร็จ ' + r.failed + ' • ปิด token ที่หมดอายุ ' + r.removed);
   } catch (e) { safeAlert_('❌ ' + e.message); }
+}
+
+/* =========================================================================
+ * 16) จัดการผู้ใช้จากหน้าเว็บ (ADMIN)
+ *     - แผนกต้องตรงกับรายการในชีต Lists (กันพิมพ์ผิด) — หัวหน้า 1 คนเลือกได้หลายแผนก
+ *     - แก้สิทธิ์/รหัสผ่านแล้ว ผู้ใช้คนนั้นต้องเข้าสู่ระบบใหม่ทันที
+ *     - กันล็อกตัวเองออก: ลดสิทธิ์/ปิดบัญชีตัวเองไม่ได้ และต้องมี ADMIN ที่ใช้งานอย่างน้อย 1 คน
+ * ========================================================================= */
+function isActive_(u) { return String(u.active).toUpperCase() !== 'FALSE'; }
+
+function getUsers(token) {
+  auth_(token, ['ADMIN']);
+  const devices = {}, last = {};
+  readAll_(SH.PUSH).forEach(t => { if (isActive_(t)) inc_(devices, String(t.username).toLowerCase()); });
+  readAll_(SH.LOG).forEach(l => { if (l.action === 'LOGIN') last[String(l.user).toLowerCase()] = l.ts; });
+  return readAll_(SH.USERS).map(u => {
+    const k = String(u.username).toLowerCase();
+    return { username: u.username, displayName: u.displayName || u.username, role: String(u.role).toUpperCase(),
+      depts: splitList_(u.dept), email: u.email || '', active: isActive_(u), devices: devices[k] || 0, lastLogin: fmtDT_(last[k]) };
+  }).sort((a, b) => (b.active - a.active) || a.role.localeCompare(b.role) || a.username.localeCompare(b.username));
+}
+
+function saveUser(token, d) {
+  const me = auth_(token, ['ADMIN']);
+  d = d || {};
+  const username = String(d.username || '').trim();
+  if (!/^[A-Za-z0-9._-]{3,30}$/.test(username)) throw new Error('ชื่อผู้ใช้ต้องเป็นภาษาอังกฤษ/ตัวเลข/จุด/ขีด 3–30 ตัว ไม่มีเว้นวรรค');
+  const role = String(d.role || '').toUpperCase();
+  if (['ADMIN', 'RM', 'DEPT'].indexOf(role) < 0) throw new Error('บทบาทต้องเป็น ADMIN, RM หรือ DEPT');
+  const known = lists_()['แผนก'] || [];
+  const depts = (Array.isArray(d.depts) ? d.depts : splitList_(d.depts)).map(clean_).filter(Boolean);
+  const bad = depts.filter(x => known.indexOf(x) < 0);
+  if (bad.length) throw new Error('ไม่พบแผนก "' + bad.join('", "') + '" ในชีต Lists');
+  if (role === 'DEPT' && !depts.length) throw new Error('หัวหน้าแผนก (DEPT) ต้องเลือกอย่างน้อย 1 แผนก');
+  const email = clean_(d.email);
+  if (email && !splitList_(email).every(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
+  const active = d.active !== false && String(d.active).toUpperCase() !== 'FALSE';
+  const pw = d.password ? String(d.password) : '';
+  if (pw && pw.length < 8) throw new Error('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const users = readAll_(SH.USERS);
+    const key = username.toLowerCase();
+    const ex = users.find(u => String(u.username).trim().toLowerCase() === key);
+    if (!ex && d.isNew === false) throw new Error('ไม่พบผู้ใช้ ' + username);
+    if (ex && d.isNew === true) throw new Error('มีชื่อผู้ใช้ ' + username + ' อยู่แล้ว');
+    if (!ex && !pw) throw new Error('ผู้ใช้ใหม่ต้องตั้งรหัสผ่าน');
+    if (key === String(me.username).toLowerCase() && (role !== 'ADMIN' || !active)) throw new Error('ไม่สามารถลดสิทธิ์หรือปิดบัญชีของตัวเองได้');
+    if (ex && String(ex.role).toUpperCase() === 'ADMIN' && isActive_(ex) && (role !== 'ADMIN' || !active) &&
+        !users.some(u => u !== ex && String(u.role).toUpperCase() === 'ADMIN' && isActive_(u))) throw new Error('ต้องมี ADMIN ที่ใช้งานอยู่อย่างน้อย 1 คน');
+    const rec = { username: ex ? ex.username : username, passwordHash: pw ? hash_(pw) : ex.passwordHash,
+      displayName: clean_(d.displayName).slice(0, 80) || username, role: role, dept: depts.join(', '), email: email, active: active };
+    if (ex) writeRow_(SH.USERS, ex._row, rec); else append_(SH.USERS, rec);
+    if (ex) CacheService.getScriptCache().put('urev_' + key, String(Date.now()), 21600);
+    log_(me.username, ex ? (pw ? 'UPDATE_USER+PW' : 'UPDATE_USER') : 'CREATE_USER', rec.username, role + ' ' + rec.dept + (active ? '' : ' (ปิดใช้งาน)'));
+  } finally { lock.releaseLock(); }
+  return getUsers(token);
+}
+
+/* =========================================================================
+ * 17) ติดตาม RCA เชิงรุก + สรุปประจำสัปดาห์
+ * ========================================================================= */
+const DAY_MS = 86400000;
+function sameDay_(a, b) { return a instanceof Date && b instanceof Date && fmtD_(a) === fmtD_(b); }
+
+/** เตือนตามจำนวนวันที่ผ่านไป (ค่าตั้ง RCA_REMIND_DAYS) + เกินกำหนดเตือนทุก 7 วัน + วันก่อนนัดประชุม */
+function rcaReminders_(s, pending, today) {
+  const marks = splitList_(s.RCA_REMIND_DAYS || '7,20,28').map(Number);
+  const total = Number(s.RCA_DUE_DAYS) || 30;
+  const tomorrow = new Date(today.getTime() + DAY_MS);
+  const out = [];
+  pending.forEach(r => {
+    if (r.source === 'Legacy' || !(r.dueDate instanceof Date)) return;
+    const left = Math.round((startOfDay_(r.dueDate) - today) / DAY_MS);
+    const elapsed = total - left;
+    const why = [];
+    if (marks.indexOf(elapsed) >= 0) why.push(left > 0 ? 'เหลือ ' + left + ' วัน' : 'ครบกำหนดวันนี้');
+    else if (left === 0) why.push('ครบกำหนดวันนี้');
+    else if (left < 0 && (-left) % 7 === 0) why.push('เกินกำหนด ' + (-left) + ' วัน');
+    if (sameDay_(r.rcaMeeting, tomorrow)) why.push('นัดประชุม RCA พรุ่งนี้');
+    if (!why.length) return;
+    out.push(r.irNo);
+    const depts = splitList_(r.respDepts);
+    const title = '⏰ RCA ' + r.irNo + ' · ' + why.join(' • ');
+    const body = r.riskCategory + ' • ระดับ ' + r.severity + '\nแผนกที่ต้องแก้ไข: ' + (r.respDepts || '-') + '\nกำหนดส่ง RCA: ' + fmtD_(r.dueDate) +
+      (r.rcaMeeting instanceof Date ? '\nนัดประชุม: ' + fmtD_(r.rcaMeeting) : '');
+    try {
+      if (pushOn_(s, 'PUSH_DIGEST')) sendPush_(pushTargets_(u => isRmRole_(u) || (u.role === 'DEPT' && depts.some(d => inDepts_(u, d)))),
+        { title: title, body: body, irNo: r.irNo, urgent: left <= 0, tag: r.irNo + '-rca' }, s);
+    } catch (e) { log_('system', 'PUSH_ERROR', r.irNo, e.message); }
+    const to = recipients_(s, depts);
+    if (to.length) MailApp.sendEmail({ to: to.join(','), subject: '[เตือน RCA] ' + r.irNo + ' — ' + why.join(' • '),
+      body: s.HOSPITAL_NAME + '\n\n' + title.replace('⏰ ', '') + '\n' + body + '\n\n(ไม่มีข้อมูลผู้ป่วยในอีเมล — เข้าดูในระบบ)\n' + (s.PUSH_SITE_URL || webUrl_() || '') });
+  });
+  if (out.length) log_('system', 'RCA_REMIND', out.join(','), out.length + ' เรื่อง');
+  return out;
+}
+
+/** แจ้งเมื่อมีการนัดประชุม RCA */
+function notifyRcaMeeting_(r, actor, s) {
+  if (!pushOn_(s, 'PUSH_STATUS')) return;
+  const depts = splitList_(r.respDepts), me = String(actor.username).toLowerCase();
+  const t = pushTargets_(u => (isRmRole_(u) || (u.role === 'DEPT' && depts.some(d => inDepts_(u, d)))) && String(u.username).toLowerCase() !== me);
+  if (t.length) sendPush_(t, { title: '📅 นัดประชุม RCA ' + r.irNo, body: 'วันที่ ' + fmtD_(r.rcaMeeting) + ' • ' + r.riskCategory + '\nแผนก: ' + (r.respDepts || '-') + '\nนัดโดย ' + (actor.displayName || actor.username), irNo: r.irNo, tag: r.irNo + '-meet' }, s);
+}
+
+/** สรุปประจำสัปดาห์ (วันจันทร์) ถึงประธาน/เลขาคณะกรรมการ และทีม RM */
+function weeklySummary_(s, inc, rcaSet, today) {
+  if (String(s.WEEKLY_SUMMARY).toUpperCase() === 'FALSE') return null;
+  const year = today.getFullYear() + 543;
+  const k = computeKpis_(inc, year, rcaSet, readAll_(SH.CAPA), s);
+  const kv = no => k.find(x => x.no === no) || {};
+  const weekAgo = new Date(today.getTime() - 7 * DAY_MS);
+  const newWeek = inc.filter(r => r.createdAt instanceof Date && r.createdAt >= weekAgo && r.source !== 'Legacy');
+  const pend = inc.filter(r => r.rcaRequired === 'ใช่' && !rcaSet[normIr_(r.irNo)] && r.status !== 'ปิดเรื่อง')
+    .map(r => ({ r: r, left: r.dueDate instanceof Date ? Math.round((startOfDay_(r.dueDate) - today) / DAY_MS) : 0 }))
+    .sort((a, b) => a.left - b.left);
+  const capaOver = readAll_(SH.CAPA).filter(a => a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก' && a.dueDate instanceof Date && a.dueDate < today);
+  const fmtK = x => (x.value === null || x.value === undefined ? '-' : x.value + (x.unit && x.unit !== '%' ? ' ' + x.unit : x.unit || '')) + ' (' + (x.detail || '') + ')' + (x.pass === false ? ' ✗' : x.pass ? ' ✓' : '');
+  const lines = [s.HOSPITAL_NAME + ' — สรุปงานบริหารความเสี่ยงประจำสัปดาห์ ' + fmtD_(today), '',
+    'รายงานใหม่ 7 วันที่ผ่านมา: ' + newWeek.length + ' เรื่อง (Sentinel ' + newWeek.filter(r => r.isSentinel === 'ใช่').length + ')',
+    'RCA ค้าง: ' + pend.length + ' เรื่อง (เกินกำหนด ' + pend.filter(x => x.left < 0).length + ')',
+    'CAPA เกินกำหนด: ' + capaOver.length + ' มาตรการ', '',
+    'ตัวชี้วัดปี ' + year + ':',
+    '  ข้อ 8  RCA ระดับ E–I: ' + fmtK(kv(8)), '  ข้อ 9  RCA ระดับ 3–5: ' + fmtK(kv(9)),
+    '  ข้อ 10 รายงานรุนแรงภายใน 24 ชม.: ' + fmtK(kv(10)), '  ข้อ 12 เกิดเหตุ→รายงานเฉลี่ย: ' + fmtK(kv(12)), '',
+    'RCA ที่ต้องเร่ง (เรียงตามกำหนด):'].concat(pend.slice(0, 25).map(x => '  - ' + x.r.irNo + ' | ' + x.r.riskCategory + ' | ระดับ ' + x.r.severity + ' | ' +
+      (x.r.respDepts || '-') + ' | ' + (x.left < 0 ? 'เกิน ' + (-x.left) + ' วัน' : 'เหลือ ' + x.left + ' วัน') + (x.r.rcaMeeting instanceof Date ? ' | นัด ' + fmtD_(x.r.rcaMeeting) : '')))
+    .concat(pend.length > 25 ? ['  … และอีก ' + (pend.length - 25) + ' เรื่อง'] : []).concat(['', s.PUSH_SITE_URL || webUrl_() || '']);
+  const to = {};
+  splitList_(s.CHAIR_EMAILS).concat(recipients_(s, [])).forEach(e => { if (/@/.test(e)) to[e] = 1; });
+  if (Object.keys(to).length) MailApp.sendEmail({ to: Object.keys(to).join(','), subject: '[สรุปความเสี่ยงประจำสัปดาห์] ' + fmtD_(today), body: lines.join('\n') });
+  try {
+    if (pushOn_(s, 'PUSH_DIGEST')) sendPush_(pushTargets_(isRmRole_), { title: '📊 สรุปประจำสัปดาห์', tag: 'weekly',
+      body: 'IR ใหม่ ' + newWeek.length + ' • RCA ค้าง ' + pend.length + ' (เกิน ' + pend.filter(x => x.left < 0).length + ') • CAPA เกินกำหนด ' + capaOver.length }, s);
+  } catch (e) { log_('system', 'PUSH_ERROR', 'weekly', e.message); }
+  log_('system', 'WEEKLY_SUMMARY', '', Object.keys(to).length + ' อีเมล');
+  return lines;
 }

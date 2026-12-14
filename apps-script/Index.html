@@ -326,6 +326,38 @@ input[type=checkbox]{border:0}
 @media(min-width:900px){#toast{left:auto;right:20px;top:auto;bottom:20px;transform:none}}
 .hintcard .acts{display:flex;gap:6px;margin-left:auto}
 #toast b{display:block;font-family:'Prompt',sans-serif;font-weight:600}#toast small{color:var(--ink2);white-space:pre-line;display:block}
+
+/* ===== รอบ 1: ผู้ใช้ / QR / ติดตาม RCA / แจ้งผลกลับ ===== */
+.urole{font-family:'Prompt',sans-serif;font-weight:600;font-size:12.5px}
+.udept{display:flex;flex-wrap:wrap;gap:4px}.udept span{background:var(--soft);border-radius:6px;padding:1px 8px;font-size:13px}
+tr.off td{opacity:.5}
+.pwbox{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;letter-spacing:1px;background:var(--infobg);border:1px dashed var(--peri);border-radius:10px;padding:10px 14px;display:inline-block;user-select:all}
+.dpick{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px}
+.qrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:14px}
+.qrcard{border:1.5px dashed #9FB3B5;border-radius:14px;padding:16px 14px;text-align:center;background:#fff;break-inside:avoid;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.qrcard img.ql{width:64px;height:auto}
+.qrcard svg{width:200px;height:200px;margin:6px auto}
+.qrtitle{font-family:'Prompt',sans-serif;font-weight:600;font-size:16px;color:var(--navy2);margin:8px 0 2px;line-height:1.35}
+.qrdept{font-family:'Prompt',sans-serif;font-weight:600;font-size:21px;color:var(--ink)}
+.qrloc{color:var(--ink2);font-size:15px}.qrfoot{font-size:12.5px;color:var(--mut);margin-top:8px;line-height:1.5}
+#qrPrint{display:none}
+.trk-sec{border-top:1px solid var(--line);padding:16px 20px}
+.trk-sec h3{margin:0 0 10px;font-family:'Prompt',sans-serif;font-size:16px;font-weight:600}
+.fbk{background:var(--infobg);border-radius:10px;padding:12px 14px;white-space:pre-line}
+.alist{list-style:none;margin:0;padding:0}.alist li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--soft)}.alist li:last-child{border:0}
+.alist .aic{flex:none;width:26px;text-align:center}.alist small{display:block;color:var(--mut)}
+.cdown{font-size:14px;margin:6px 0 0}
+@media print{
+  body.pqr .hdr,body.pqr nav#nav,body.pqr main,body.pqr .modal,body.pqr #toast,body.pqr .spinner{display:none!important}
+  body.pqr{padding-left:0!important;background:#fff!important}
+  body.pqr #qrPrint{display:block!important}
+  .qrsheet.n4{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+  .qrsheet.n4 .qrcard{height:132mm;padding:6mm}
+  .qrsheet.n4 .qrcard svg{width:62mm;height:62mm}
+  .qrsheet.n1 .qrcard{height:270mm;page-break-after:always;border-width:2px}
+  .qrsheet.n1 .qrcard img.ql{width:120px}.qrsheet.n1 .qrtitle{font-size:30px}.qrsheet.n1 .qrdept{font-size:40px}.qrsheet.n1 .qrloc{font-size:26px}.qrsheet.n1 .qrfoot{font-size:18px}
+  .qrsheet.n1 .qrcard svg{width:150mm;height:150mm}
+}
 </style>
 </head>
 <body>
@@ -352,6 +384,7 @@ input[type=checkbox]{border:0}
 <!-- ================= รายงานอุบัติการณ์ ================= -->
 <section id="p-report">
   <form id="fReport" autocomplete="off">
+    <div id="qrBanner"></div>
     <div class="card">
       <div class="secH"><span class="no">1</span><h2>เวลาและสถานที่</h2></div>
       <div class="grid">
@@ -477,6 +510,8 @@ input[type=checkbox]{border:0}
         <button class="on" data-m="ir">ทะเบียนอุบัติการณ์</button>
         <button data-m="capa">มาตรการ CAPA</button>
         <button data-m="reg">ทะเบียนความเสี่ยง</button>
+        <button data-m="users" class="adm hidden">ผู้ใช้</button>
+        <button data-m="qr" class="rmonly hidden">QR Code</button>
       </div>
       <div id="m-ir">
         <div class="row">
@@ -502,6 +537,22 @@ input[type=checkbox]{border:0}
       <div id="m-reg" class="hidden">
         <div class="row"><div class="hint" style="flex:1">ทะเบียนความเสี่ยงเชิงรุก (Risk Profile) — ประเมินโอกาสเกิด × ผลกระทบ และกำหนดมาตรการป้องกัน</div><button class="btn sm" id="btnRegNew">+ เพิ่มความเสี่ยง</button></div>
         <div class="tbl" style="margin-top:12px"><table id="regTbl"></table></div>
+      </div>
+      <div id="m-users" class="hidden">
+        <div class="row"><div class="hint" style="flex:1;margin:0">เพิ่ม/แก้ไขผู้ใช้ กำหนดบทบาทและแผนก (เลือกได้หลายแผนก) — แก้แล้วผู้ใช้คนนั้นต้องเข้าสู่ระบบใหม่</div><button class="btn sm right" id="btnUserNew">+ เพิ่มผู้ใช้</button></div>
+        <div class="ic-in" style="margin-top:12px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="uQ" placeholder="ค้นหาชื่อ / แผนก / อีเมล"></div>
+        <div class="tbl" style="margin-top:12px"><table id="userTbl"></table></div>
+      </div>
+      <div id="m-qr" class="hidden">
+        <div class="hint" style="margin:0">พิมพ์ QR Code ติดหน่วยงาน — พนักงานสแกนแล้วเปิดแบบรายงานที่กรอกแผนก (และสถานที่) ไว้ให้ ไม่ต้องเข้าสู่ระบบ</div>
+        <div class="grid" style="margin-top:12px">
+          <div><label>สถานที่ (ไม่บังคับ)</label><select id="qrLoc"></select></div>
+          <div><label>รูปแบบการพิมพ์</label><select id="qrSize"><option value="4">4 ใบต่อหน้า A4 (ติดหน่วยงาน)</option><option value="1">1 ใบต่อหน้า A4 (โปสเตอร์)</option></select></div>
+        </div>
+        <div class="row" style="margin-top:12px"><label style="margin:0;flex:1">เลือกหน่วยงาน</label><button class="btn sm ghost" id="qrAll" type="button">เลือกทั้งหมด</button><button class="btn sm ghost" id="qrNone" type="button">ล้าง</button></div>
+        <div class="chips" id="qrDepts" style="margin-top:8px"></div>
+        <div class="row" style="margin-top:14px"><button class="btn" id="btnQrMake" type="button">สร้าง QR Code</button><button class="btn sec hidden" id="btnQrPrint" type="button">พิมพ์ / บันทึก PDF</button></div>
+        <div id="qrMsg"></div><div id="qrPreview" class="qrgrid"></div>
       </div>
     </div>
   </div>
@@ -566,6 +617,7 @@ input[type=checkbox]{border:0}
 </div>
 <div id="spin" class="spinner hidden">กำลังโหลด…</div>
 <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+<div id="qrPrint"></div>
 
 <script>var LOGO_FULL = 'data:image/png;base64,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';</script>
 <script>
@@ -685,6 +737,8 @@ api('getBootstrap').then(function (b) {
   $('#pDept').innerHTML = opts(b.lists['แผนก'], '', 'ทุกแผนก');
   if (b.publicRegister === false) $('#nav button[data-p="list"]').classList.add('hidden');
   renderWho();
+  applyQrPrefill();
+  $('#fReport').addEventListener('reset', function () { setTimeout(applyQrPrefill, 0); });
   handleDeepLink();
   if (TOKEN) pushResync();
 }).catch(function (e) { alert('โหลดระบบไม่สำเร็จ: ' + e.message); });
@@ -862,6 +916,146 @@ function handleDeepLink() {
 window.addEventListener('hashchange', function () { if (B) handleDeepLink(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.rmOpenIr) openIrLink(e.data.rmOpenIr); });
 
+/* ---------------- รอบ 1: ติดตาม RCA / แจ้งผลกลับ / QR / ผู้ใช้ ---------------- */
+/* เวอร์ชัน API ของ Code.gs — หน้าเว็บบน GitHub อาจอัปเดตก่อน Apps Script จึงแสดงเฉพาะฟีเจอร์ที่ฝั่งเซิร์ฟเวอร์รองรับแล้ว */
+function apiV() { return (B && B.apiVersion) || 1; }
+function rcaLeftTxt(n) {
+  if (n === null || n === undefined) return 'RCA ค้าง';
+  return n < 0 ? 'RCA เกิน ' + (-n) + ' วัน' : n === 0 ? 'RCA ครบกำหนดวันนี้' : 'RCA เหลือ ' + n + ' วัน';
+}
+function daysUntil(ymd) { if (!ymd) return null; var d = new Date(ymd + 'T00:00:00'), t = new Date(todayStr() + 'T00:00:00'); return Math.round((d - t) / 86400000); }
+function rcaCountdown(due) {
+  var n = daysUntil(due); if (n === null) return '';
+  return n < 0 ? '<span class="badge b-bad">เกินกำหนดส่ง RCA ' + (-n) + ' วัน</span>' : '<span class="badge b-warn">ต้องส่ง RCA ภายใน ' + esc(due) + ' (เหลือ ' + n + ' วัน)</span>';
+}
+/* หน้าติดตาม: แจ้งผลกลับถึงผู้รายงาน (ข้อมูลผ่านการลบ HN/ชื่อจากเซิร์ฟเวอร์แล้ว) */
+function trackExtra(r) {
+  var ic = { 'เสร็จสิ้น': '✅', 'กำลังดำเนินการ': '🔄', 'รอดำเนินการ': '⏳' };
+  var h = '';
+  if (r.feedback) h += '<div class="trk-sec"><h3>💬 ข้อความจากทีมบริหารความเสี่ยง</h3><div class="fbk">' + esc(r.feedback) + '</div></div>';
+  if (r.actions && r.actions.length) h += '<div class="trk-sec"><h3>🛠️ สิ่งที่หน่วยงานทำเพื่อไม่ให้เกิดซ้ำ</h3><ul class="alist">' + r.actions.map(function (a) {
+    return '<li><span class="aic">' + (ic[a.status] || '•') + '</span><div>' + esc(a.action) +
+      '<small>' + esc(a.status) + (a.completedAt ? ' เมื่อ ' + esc(a.completedAt) : a.dueDate ? ' • กำหนด ' + esc(a.dueDate) : '') + (a.strength ? ' • ' + esc(a.strength) : '') + '</small></div></li>';
+  }).join('') + '</ul></div>';
+  if (r.lessons) h += '<div class="trk-sec"><h3>📚 บทเรียนจากเหตุการณ์นี้</h3><div class="fbk" style="background:var(--okbg)">' + esc(r.lessons) + '</div></div>';
+  if (!h) h = '<div class="trk-sec"><div class="hint" style="margin:0">ทีมกำลังทบทวนรายงานนี้ — เมื่อหน่วยงานกำหนดมาตรการแก้ไขแล้ว จะแสดงที่หน้านี้ ขอบคุณที่ช่วยกันรายงาน 🙏</div></div>';
+  return h;
+}
+/* QR Code หน่วยงาน: ?d=แผนก&loc=สถานที่ → กรอกแบบรายงานไว้ให้ */
+function applyQrPrefill() {
+  var q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  var d = q.get('d'), l = q.get('loc'), f = $('#fReport'); if (!f || (!d && !l)) return;
+  var setSel = function (sel, v) { if (!v || !sel) return false; var o = Array.prototype.find.call(sel.options, function (x) { return x.value === v; }); if (o) { sel.value = v; return true; } return false; };
+  var okD = setSel(f.reportDept, d), okL = setSel(f.location, l);
+  if (okD || okL) $('#qrBanner').innerHTML = '<div class="hintcard" style="margin-bottom:12px"><span style="font-size:22px">📍</span><div style="flex:1">แบบรายงานจาก QR Code ของ <b>' +
+    esc(okD ? d : '') + '</b>' + (okL ? (okD ? ' • ' : '') + esc(l) : '') + '<div class="hint" style="margin:0">ไม่ต้องเข้าสู่ระบบ • ไม่ต้องระบุชื่อก็ได้ • รายงานเพื่อเรียนรู้ ไม่กล่าวโทษ</div></div></div>';
+}
+var QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+function hospName() { return B && B.hospital && B.hospital !== 'โรงพยาบาล' ? B.hospital : 'โรงพยาบาลรักษ์สกล'; }
+function siteBase() { var u = window.RM_API ? location.origin + location.pathname : (B && B.siteUrl) || ''; return String(u).replace(/[?#].*$/, ''); }
+function qrUrl(dept, loc) { return siteBase() + '?d=' + encodeURIComponent(dept) + (loc ? '&loc=' + encodeURIComponent(loc) : ''); }
+function qrSvg(text) {
+  var q = qrcode(0, 'M'); q.addData(text); q.make();
+  var n = q.getModuleCount(), m = 4, sz = n + m * 2, d = '';
+  for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + (c + m) + ' ' + (r + m) + 'h1v1h-1z';
+  return '<svg viewBox="0 0 ' + sz + ' ' + sz + '" shape-rendering="crispEdges" role="img" aria-label="QR Code สำหรับรายงาน"><rect width="' + sz + '" height="' + sz + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+}
+function qrCard(dept, loc) {
+  return '<div class="qrcard"><img class="ql" src="' + LOGO_FULL + '" alt="โลโก้โรงพยาบาล"><div class="qrtitle">สแกนเพื่อรายงานอุบัติการณ์<br>และเหตุการณ์เกือบพลาด</div>' +
+    qrSvg(qrUrl(dept, loc)) + '<div class="qrdept">' + esc(dept) + '</div>' + (loc ? '<div class="qrloc">' + esc(loc) + '</div>' : '') +
+    '<div class="qrfoot">' + esc(hospName()) + ' • ไม่ต้องเข้าสู่ระบบ • ใช้เวลา 2–3 นาที<br>รายงานเพื่อเรียนรู้ ไม่กล่าวโทษ (No blame)</div></div>';
+}
+var QR_DONE = false;
+function qrInit() {
+  if (QR_DONE) return; QR_DONE = true;
+  $('#qrLoc').innerHTML = opts(B.lists['สถานที่'] || []);
+  $('#qrDepts').innerHTML = (B.lists['แผนก'] || []).map(function (d) { return '<span class="chip" data-v="' + esc(d) + '">' + esc(d) + '</span>'; }).join('');
+  $('#qrDepts').onclick = function (e) { var c = e.target.closest('.chip'); if (c) c.classList.toggle('on'); };
+  $('#qrAll').onclick = function () { $$('#qrDepts .chip').forEach(function (c) { c.classList.add('on'); }); };
+  $('#qrNone').onclick = function () { $$('#qrDepts .chip').forEach(function (c) { c.classList.remove('on'); }); };
+  $('#btnQrMake').onclick = function () {
+    var ds = chipVals($('#qrDepts')), loc = $('#qrLoc').value;
+    if (!ds.length) return msg($('#qrMsg'), 'err', 'กรุณาเลือกหน่วยงานอย่างน้อย 1 แห่ง');
+    if (!siteBase()) return msg($('#qrMsg'), 'err', 'ยังไม่ได้ตั้งที่อยู่หน้าเว็บ (ค่า PUSH_SITE_URL ในชีต Settings)');
+    msg($('#qrMsg'), 'warn', 'กำลังสร้าง…');
+    loadScript(QR_LIB).then(function () {
+      $('#qrPreview').innerHTML = ds.map(function (d) { return qrCard(d, loc); }).join('');
+      $('#btnQrPrint').classList.remove('hidden');
+      msg($('#qrMsg'), 'ok', 'สร้าง ' + ds.length + ' ใบ — ลองสแกนด้วยมือถือก่อนพิมพ์ ลิงก์ชี้ไปที่ ' + esc(siteBase()));
+    }).catch(function () { msg($('#qrMsg'), 'err', 'โหลดตัวสร้าง QR ไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองใหม่'); });
+  };
+  $('#btnQrPrint').onclick = function () {
+    $('#qrPrint').innerHTML = '<div class="qrsheet n' + $('#qrSize').value + '">' + $('#qrPreview').innerHTML + '</div>';
+    document.body.classList.add('pqr'); window.print();
+    setTimeout(function () { document.body.classList.remove('pqr'); }, 800);
+  };
+}
+/* จัดการผู้ใช้ (ADMIN) */
+var USERS = [];
+var ROLE_TXT = { ADMIN: 'ผู้ดูแลระบบ', RM: 'กรรมการความเสี่ยง', DEPT: 'หัวหน้าแผนก' };
+function loadUsers() { api('getUsers', TOKEN).then(function (u) { USERS = u; renderUsers(); }).catch(function (e) { alert(e.message); }); }
+function renderUsers() {
+  var q = ($('#uQ').value || '').trim().toLowerCase();
+  var rows = USERS.filter(function (u) { return !q || [u.username, u.displayName, u.depts.join(' '), u.email].join(' ').toLowerCase().indexOf(q) >= 0; });
+  $('#userTbl').innerHTML = '<tr><th>ผู้ใช้</th><th>บทบาท</th><th>แผนก</th><th>อีเมล</th><th>🔔</th><th>เข้าระบบล่าสุด</th><th>สถานะ</th></tr>' + rows.map(function (u) {
+    return '<tr class="click' + (u.active ? '' : ' off') + '" data-user="' + esc(u.username) + '"><td><b>' + esc(u.displayName) + '</b><div class="hint" style="margin:0">' + esc(u.username) + '</div></td>' +
+      '<td><span class="badge ' + (u.role === 'ADMIN' ? 'b-warn' : u.role === 'RM' ? 'b-info' : '') + ' urole">' + esc(ROLE_TXT[u.role] || u.role) + '</span></td>' +
+      '<td><div class="udept">' + (u.role === 'DEPT' ? u.depts.map(function (d) { return '<span>' + esc(d) + '</span>'; }).join('') : '<span>ทุกแผนก</span>') + '</div></td>' +
+      '<td>' + esc(u.email || '-') + '</td><td>' + (u.devices || '-') + '</td><td>' + esc(u.lastLogin || '-') + '</td>' +
+      '<td><span class="badge ' + (u.active ? 'b-ok' : '') + '">' + (u.active ? 'ใช้งาน' : 'ปิดใช้งาน') + '</span></td></tr>';
+  }).join('') + (rows.length ? '' : '<tr><td colspan="7" class="hint" style="text-align:center">ไม่พบผู้ใช้</td></tr>');
+}
+function randPw() {
+  var cs = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', a = new Uint32Array(10), o = '';
+  (window.crypto || window.msCrypto).getRandomValues(a); for (var i = 0; i < a.length; i++) o += cs[a[i] % cs.length]; return o;
+}
+function userForm(u) {
+  var isNew = !u; u = u || { username: '', displayName: '', role: 'DEPT', depts: [], email: '', active: true };
+  var depts = B.lists['แผนก'] || [];
+  var h = '<div class="mhead"><h2>' + (isNew ? 'เพิ่มผู้ใช้' : 'แก้ไขผู้ใช้ ' + esc(u.username)) + '</h2><button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div><div class="card">' +
+    '<div class="grid"><div><label>ชื่อผู้ใช้ (ภาษาอังกฤษ) <span class="req">*</span></label><input id="ufU" value="' + esc(u.username) + '"' + (isNew ? ' placeholder="เช่น pharm01"' : ' readonly') + ' autocomplete="off"></div>' +
+    '<div><label>ชื่อที่แสดง</label><input id="ufN" value="' + esc(u.displayName) + '" placeholder="เช่น ภก.สมศรี (หัวหน้าห้องยา)"></div>' +
+    '<div><label>บทบาท <span class="req">*</span></label><select id="ufR">' + opts(['DEPT', 'RM', 'ADMIN'].map(function (r) { return { v: r, t: ROLE_TXT[r] + ' (' + r + ')' }; }), u.role, false) + '</select></div>' +
+    '<div><label>อีเมลแจ้งเตือน (ไม่บังคับ)</label><input id="ufE" type="email" value="' + esc(u.email) + '" placeholder="name@example.com"></div></div>' +
+    '<div class="hint" id="ufRoleHint" style="margin-top:6px"></div>' +
+    '<div id="ufDeptBox"><label style="margin-top:12px">แผนกที่ดูแล <span class="req">*</span> <span class="hint">เลือกได้หลายแผนก</span></label>' +
+    '<input id="ufDq" placeholder="พิมพ์ค้นหาแผนก" style="margin-bottom:8px"><div class="dpick"><div class="chips" id="ufD">' +
+    depts.map(function (d) { return '<span class="chip' + (u.depts.indexOf(d) >= 0 ? ' on' : '') + '" data-v="' + esc(d) + '">' + esc(d) + '</span>'; }).join('') + '</div></div></div>' +
+    (isNew ? '' : '<label class="row" style="margin-top:14px;font-weight:400"><input type="checkbox" id="ufA"' + (u.active ? ' checked' : '') + '> เปิดใช้งานบัญชีนี้</label>') +
+    '<label style="margin-top:14px">' + (isNew ? 'รหัสผ่าน <span class="req">*</span>' : 'รีเซ็ตรหัสผ่าน (เว้นว่างถ้าไม่เปลี่ยน)') + '</label>' +
+    '<div class="row"><input id="ufP" type="text" autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" style="flex:1;min-width:180px"><button class="btn sm ghost" id="ufGen" type="button">สุ่มรหัส</button></div>' +
+    '<div id="ufMsg"></div><div class="row" style="margin-top:14px"><button class="btn" id="ufSave" type="button">บันทึก</button></div></div>';
+  openModal(h);
+  var roleHint = function () {
+    var r = $('#ufR').value;
+    $('#ufRoleHint').textContent = r === 'DEPT' ? 'เห็นเฉพาะ IR ของแผนกที่เลือก • ทบทวน ทำ RCA/CAPA • รับแจ้งเตือนของแผนก' :
+      r === 'RM' ? 'เห็นทุก IR • ปรับประเภท/ระดับได้ • พิมพ์รายงานทั้ง รพ. • ส่งประกาศ • สร้าง QR Code' : 'ทำได้ทุกอย่างของ RM + จัดการผู้ใช้';
+    $('#ufDeptBox').style.display = r === 'DEPT' ? '' : 'none';
+  };
+  $('#ufR').onchange = roleHint; roleHint();
+  $('#ufD').onclick = function (e) { var c = e.target.closest('.chip'); if (c) c.classList.toggle('on'); };
+  $('#ufDq').oninput = function () { var q = this.value.trim(); $$('#ufD .chip').forEach(function (c) { c.style.display = !q || c.dataset.v.indexOf(q) >= 0 || c.classList.contains('on') ? '' : 'none'; }); };
+  $('#ufGen').onclick = function () { $('#ufP').value = randPw(); };
+  $('#ufSave').onclick = function () {
+    var d = { username: $('#ufU').value.trim(), displayName: $('#ufN').value.trim(), role: $('#ufR').value, email: $('#ufE').value.trim(),
+      depts: $('#ufR').value === 'DEPT' ? chipVals($('#ufD')) : [], active: isNew ? true : $('#ufA').checked, password: $('#ufP').value, isNew: isNew };
+    if (d.role === 'DEPT' && !d.depts.length) return msg($('#ufMsg'), 'err', 'กรุณาเลือกแผนกอย่างน้อย 1 แผนก');
+    if (isNew && d.password.length < 8) return msg($('#ufMsg'), 'err', 'กรุณาตั้งรหัสผ่านอย่างน้อย 8 ตัวอักษร (กด "สุ่มรหัส" ได้)');
+    var btn = this; btn.disabled = true;
+    api('saveUser', TOKEN, d).then(function (list) {
+      USERS = list; renderUsers();
+      $('#modalBox').innerHTML = '<div class="mhead"><h2>บันทึกแล้ว</h2><button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div><div class="card">' +
+        '<p><b>' + esc(d.displayName || d.username) + '</b> (' + esc(d.username) + ') • ' + esc(ROLE_TXT[d.role]) + (d.depts.length ? ' • ' + esc(d.depts.join(', ')) : '') + '</p>' +
+        (d.password ? '<p>รหัสผ่าน' + (isNew ? '' : 'ใหม่') + ' — ส่งให้ผู้ใช้เป็นการส่วนตัว (ไม่ส่งในกลุ่ม LINE) ระบบไม่แสดงรหัสนี้อีก:</p><div class="pwbox">' + esc(d.password) + '</div>' : '') +
+        (isNew ? '<p class="hint">แนะนำผู้ใช้: เปิด ' + esc(siteBase() || 'ระบบ') + ' → ทีมความเสี่ยง → เข้าสู่ระบบ → กด 🔔 เปิดรับแจ้งเตือน</p>' : '<p class="hint">ถ้าผู้ใช้นี้กำลังใช้งานอยู่ จะต้องเข้าสู่ระบบใหม่</p>') +
+        '<button class="btn" onclick="closeModal()">ปิด</button></div>';
+    }).catch(function (e) { btn.disabled = false; msg($('#ufMsg'), 'err', esc(e.message)); });
+  };
+}
+$('#btnUserNew').onclick = function () { userForm(null); };
+$('#uQ').oninput = renderUsers;
+$('#userTbl').onclick = function (e) { var tr = e.target.closest('tr[data-user]'); if (!tr) return; userForm(USERS.find(function (u) { return u.username === tr.dataset.user; })); };
+
 /* ---------------- report form ---------------- */
 $('#deptFilter').oninput = function () {
   var q = this.value.trim(); $$('#cDept .chip').forEach(function (c) { c.classList.toggle('hidden', q && c.dataset.v.indexOf(q) < 0); });
@@ -903,7 +1097,7 @@ $('#fReport').onsubmit = function (e) {
   if (!d.respDepts.length) return msg($('#repMsg'), 'err', 'กรุณาเลือกแผนกที่ต้องแก้ไขอย่างน้อย 1 แผนก');
   $('#btnSubmit').disabled = true;
   api('submitIncident', d).then(function (r) {
-    f.reset();
+    f.reset(); applyQrPrefill();
     $('#repMsg').innerHTML = '<div class="ticket"><div class="tk-top"><div class="tk-ok">✓</div><h3>ส่งรายงานเรียบร้อย</h3>' +
       '<div class="hint">ขอบคุณที่ร่วมสร้างวัฒนธรรมความปลอดภัย • เก็บเลขนี้ไว้เพื่อติดตามสถานะ</div>' +
       (r.isSentinel ? '<div class="msg err" style="text-align:left">Sentinel event — ระบบแจ้งทีมความเสี่ยงแล้ว กรุณาโทรแจ้งหัวหน้างานด้วย</div>' :
@@ -932,7 +1126,7 @@ $('#btnTrack').onclick = function () {
       '<dt>ประเภท</dt><dd>' + esc(r.riskCategory) + '</dd><dt>ระดับ</dt><dd>' + esc(sevLabel(r.severity)) + '</dd>' +
       '<dt>แผนกที่ต้องแก้ไข</dt><dd>' + esc(r.respDepts) + '</dd><dt>กำหนดแล้วเสร็จ</dt><dd>' + esc(r.dueDate || '-') + '</dd>' +
       '<dt>วันที่ปิดเรื่อง</dt><dd>' + esc(r.closedAt || '-') + '</dd><dt>มาตรการแก้ไข</dt><dd>' +
-      (r.actionsTotal ? r.actionsDone + ' / ' + r.actionsTotal + ' มาตรการเสร็จแล้ว' : 'ยังไม่มี') + '</dd></dl></div></div>';
+      (r.actionsTotal ? r.actionsDone + ' / ' + r.actionsTotal + ' มาตรการเสร็จแล้ว' : 'ยังไม่มี') + '</dd></dl></div>' + trackExtra(r) + '</div>';
   }).catch(function (e) { msg($('#trkOut'), 'err', esc(e.message)); });
 };
 
@@ -1032,7 +1226,12 @@ function doLogoutLocal() {
 }
 function showManage() {
   $('#loginBox').classList.toggle('hidden', !!TOKEN); $('#mgBox').classList.toggle('hidden', !TOKEN);
-  if (TOKEN) { loadIR(); renderPushHint(); }
+  $$('.sub-tabs .adm').forEach(function (b) { b.classList.toggle('hidden', !USER || USER.role !== 'ADMIN' || apiV() < 2); });
+  $$('.sub-tabs .rmonly').forEach(function (b) { b.classList.toggle('hidden', !USER || USER.role === 'DEPT' || apiV() < 2); });
+  var cur = $('.sub-tabs button.on');
+  if (cur && cur.classList.contains('hidden')) $('.sub-tabs button[data-m="ir"]').click();
+  else if (TOKEN) { if (!cur || cur.dataset.m === 'ir') loadIR(); }
+  if (TOKEN) renderPushHint();
 }
 $('#btnLogin').onclick = function () {
   if (!$('#lgU').value.trim() || !$('#lgP').value) return msg($('#lgMsg'), 'err', 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
@@ -1054,8 +1253,9 @@ $('#lgP').onkeydown = function (e) { if (e.key === 'Enter') $('#btnLogin').click
 $$('.sub-tabs button').forEach(function (b) {
   b.onclick = function () {
     $$('.sub-tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    ['ir', 'capa', 'reg'].forEach(function (m) { $('#m-' + m).classList.toggle('hidden', m !== b.dataset.m); });
+    ['ir', 'capa', 'reg', 'users', 'qr'].forEach(function (m) { $('#m-' + m).classList.toggle('hidden', m !== b.dataset.m); });
     if (b.dataset.m === 'ir') loadIR(); if (b.dataset.m === 'capa') loadCapa(); if (b.dataset.m === 'reg') loadReg();
+    if (b.dataset.m === 'users') loadUsers(); if (b.dataset.m === 'qr') qrInit();
   };
 });
 
@@ -1070,7 +1270,8 @@ function loadIR() {
       return '<div class="li" data-ir="' + esc(x.irNo) + '">' + sevDot(x.severity) + '<div class="mid"><div class="t">' + esc(x.irNo) + ' <span>· ' + esc(x.riskCategory) + '</span></div>' +
         '<div class="s">' + esc(x.summary) + '</div><div class="m"><span>' + IC.cal + ' ' + esc(x.incidentDate) + '</span><span>' + IC.dept + ' ' + esc(x.respDepts || '-') + '</span>' +
         (x.isSentinel ? '<span class="badge b-bad">Sentinel</span>' : '') +
-        (x.rcaRequired ? '<span class="badge ' + (x.rcaDone ? 'b-ok' : 'b-warn') + '">RCA' + (x.rcaDone ? ' ✓' : ' ค้าง') + '</span>' : '') + '</div></div>' +
+        (x.rcaRequired ? (x.rcaDone ? '<span class="badge b-ok">RCA ✓</span>' : '<span class="badge ' + (x.rcaLeft !== null && x.rcaLeft < 0 ? 'b-bad' : 'b-warn') + '">' + rcaLeftTxt(x.rcaLeft) + '</span>') : '') +
+        (x.rcaMeeting && x.rcaRequired && !x.rcaDone ? '<span class="badge b-info">📅 นัด ' + esc(x.rcaMeeting) + '</span>' : '') + '</div></div>' +
         '<div class="end">' + statusBadge(x.status) + '<div class="due' + (x.overdue ? ' over' : '') + '">' + (x.overdue ? 'เกินกำหนด ' : 'กำหนด ') + esc(x.dueDate) + '</div></div></div>';
     }).join('') : '<div class="hint" style="text-align:center;padding:24px">ไม่พบรายการ</div>';
   }).catch(function (e) { alert(e.message); });
@@ -1104,7 +1305,9 @@ function renderIR() {
       '<div><label>2P Safety Goals</label><select id="rvGoal">' + opts(B.lists['2P Safety Goals'], i.safetyGoal) + '</select></div>' +
       '<div><label>กำหนดแล้วเสร็จ</label><input type="date" id="rvDue" value="' + esc(i.dueDate) + '"></div>' : '') +
     '<div><label>สถานะ</label><select id="rvStatus">' + opts(B.status, i.status, false) + '</select></div></div>' +
-    '<div class="field"><label>ความเห็น/ข้อเสนอแนะ</label><textarea id="rvNote">' + esc(i.reviewNote) + '</textarea></div>' +
+    '<div class="field"><label>ความเห็น/ข้อเสนอแนะ (ภายในทีม)</label><textarea id="rvNote">' + esc(i.reviewNote) + '</textarea></div>' +
+    (apiV() < 2 ? '' : '<div class="field"><label>ข้อความถึงผู้รายงาน</label><textarea id="rvFb" placeholder="เช่น ขอบคุณที่รายงาน หน่วยงานได้ปรับระบบ... (แสดงในหน้าติดตามโดยไม่ต้องเข้าสู่ระบบ — ห้ามใส่ HN/ชื่อบุคคล)">' + esc(i.feedback) + '</textarea>' +
+    '<div class="hint">แสดงในหน้า "ติดตาม" เมื่อผู้รายงานค้นด้วยเลข IR ระบบลบ HN/ชื่อที่หลุดมาให้อีกชั้น</div></div>') +
     '<div id="rvMsg"></div><button class="btn sm" id="btnRv" style="margin-top:12px">บันทึกการทบทวน</button>' +
     '<span class="hint"> ผู้ทบทวน: ' + esc(i.reviewer || '-') + ' • แก้ไขล่าสุด ' + esc(i.updatedAt) + '</span></div>';
 
@@ -1114,6 +1317,9 @@ function renderIR() {
     (B.aiEnabled ? '<div class="row"><button class="btn sm sec" id="btnAi">🤖 ให้ AI ช่วยวิเคราะห์ (ร่าง)</button>' +
       '<span class="hint">ระบบลบ HN/ชื่อ/เบอร์โทรก่อนส่งให้ Claude • ผลเป็นร่าง ทีมต้องทบทวนก่อนบันทึก • ถ้ากรอกช่องด้านล่างไว้บางส่วน AI จะนำไปประกอบด้วย</span></div><div id="aiBox"></div>'
       : (USER.role === 'ADMIN' ? '<div class="hint">💡 เปิดใช้ AI ช่วยวิเคราะห์ได้ที่เมนูในชีต: ระบบความเสี่ยง HA → ตั้งค่า Claude API key</div>' : '')) +
+    (i.rcaRequired && !rca.rootCauses ? '<div class="cdown">' + rcaCountdown(i.dueDate) + '</div>' : '') +
+    (apiV() < 2 ? '' : '<div class="row" style="margin-top:12px;align-items:flex-end"><div style="min-width:180px"><label>วันนัดประชุม RCA</label><input type="date" id="rcMeet" value="' + esc(i.rcaMeeting) + '"></div>' +
+    '<button class="btn sm sec" id="btnMeet" type="button">บันทึกนัด</button><span class="hint" style="flex:1;min-width:200px">ระบบแจ้งทีม RM และหัวหน้าแผนกที่เกี่ยวข้อง และเตือนอีกครั้งวันก่อนนัด</span></div><div id="meetMsg"></div>') +
     '<div class="grid" style="margin-top:12px"><div><label>วันที่ทำ RCA</label><input type="date" id="rcDate" value="' + esc(rca.rcaDate || todayStr()) + '"></div>' +
     '<div><label>ทีมวิเคราะห์</label><input id="rcTeam" value="' + esc(rca.team) + '" placeholder="เช่น PCT, ห้องยา, องค์กรแพทย์"></div></div>' +
     '<label style="margin-top:12px">ลำดับเหตุการณ์ (Timeline)</label><textarea id="rcTimeline">' + esc(rca.timeline) + '</textarea>' +
@@ -1135,8 +1341,14 @@ function renderIR() {
   if ($('#btnAi')) $('#btnAi').onclick = function () { runAi(i); };
 
   $('#rcCats').onclick = function (e) { var c = e.target.closest('.chip'); if (c) c.classList.toggle('on'); };
+  if ($('#btnMeet')) $('#btnMeet').onclick = function () {
+    api('updateIncident', TOKEN, i.irNo, { rcaMeeting: $('#rcMeet').value }).then(function (r) { CUR.incident.rcaMeeting = r.rcaMeeting; msg($('#meetMsg'), 'ok', r.rcaMeeting ? 'บันทึกนัด ' + esc(r.rcaMeeting) + ' แล้ว — แจ้งผู้เกี่ยวข้องแล้ว' : 'ยกเลิกนัดแล้ว'); loadIR(); })
+      .catch(function (e) { msg($('#meetMsg'), 'err', esc(e.message)); });
+  };
   $('#btnRv').onclick = function () {
     var p = { status: $('#rvStatus').value, reviewNote: $('#rvNote').value };
+    if ($('#rvFb')) p.feedback = $('#rvFb').value;
+    if (p.feedback && /\b\d{6,}\b|HN\s*\d/i.test(p.feedback)) return msg($('#rvMsg'), 'err', 'ข้อความถึงผู้รายงานมีตัวเลขคล้าย HN — กรุณาลบออก');
     if (isRM) { p.riskCategory = $('#rvCat').value; p.severity = $('#rvSev').value; p.safetyGoal = $('#rvGoal').value; p.dueDate = $('#rvDue').value; }
     api('updateIncident', TOKEN, i.irNo, p).then(function (r) { CUR.incident = r; renderIR(); msg($('#rvMsg'), 'ok', 'บันทึกแล้ว'); loadIR(); })
       .catch(function (e) { msg($('#rvMsg'), 'err', esc(e.message)); });
