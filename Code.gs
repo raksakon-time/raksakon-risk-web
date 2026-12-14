@@ -17,7 +17,7 @@
  * ========================================================================= */
 const APP_NAME = 'ระบบบริหารความเสี่ยงและความปลอดภัย (HA)';
 const TZ = 'Asia/Bangkok';
-const API_VERSION = 3;  // เพิ่มทุกครั้งที่มีฟีเจอร์ใหม่ฝั่งเซิร์ฟเวอร์ — หน้าเว็บเปิดฟีเจอร์ตามเลขนี้
+const API_VERSION = 4;  // เพิ่มทุกครั้งที่มีฟีเจอร์ใหม่ฝั่งเซิร์ฟเวอร์ — หน้าเว็บเปิดฟีเจอร์ตามเลขนี้
 
 const SH = {
   INC: 'Incidents',        // ทะเบียนอุบัติการณ์ (IR)
@@ -31,7 +31,11 @@ const SH = {
   MONTHLY: 'Monthly',      // สรุปรายเดือน (สร้างอัตโนมัติ)
   LOG: 'AuditLog',         // บันทึกการแก้ไข
   PUSH: 'PushTokens',      // อุปกรณ์ที่เปิดรับแจ้งเตือน (Web Push)
-  CENSUS: 'Census'         // ข้อมูลฐาน: วันนอน/ผู้ป่วยนอก รายเดือน (ตัวหารของอัตรา)
+  CENSUS: 'Census',        // ข้อมูลฐาน: วันนอน/ผู้ป่วยนอก รายเดือน (ตัวหารของอัตรา)
+  CMP: 'Complaints',       // ข้อร้องเรียน
+  LESSON: 'Lessons',       // คลังบทเรียน
+  ROUND: 'Rounds',         // บันทึกการตรวจเยี่ยมความเสี่ยง
+  RITEM: 'RoundItems'      // รายการตรวจ (แก้ไขได้)
 };
 
 /** [key, หัวคอลัมน์ภาษาไทย] — ห้ามสลับลำดับคอลัมน์ในชีต */
@@ -46,7 +50,8 @@ const SCHEMA = {
     ['safetyGoal', '2P Safety Goals'], ['isSentinel', 'Sentinel'], ['rcaRequired', 'ต้องทำ RCA'],
     ['status', 'สถานะ'], ['reviewer', 'ผู้ทบทวน'], ['reviewNote', 'ความเห็นทีมความเสี่ยง'],
     ['dueDate', 'กำหนดแล้วเสร็จ'], ['closedAt', 'วันที่ปิดเรื่อง'], ['updatedAt', 'แก้ไขล่าสุด'],
-    ['source', 'แหล่งข้อมูล'], ['rcaMeeting', 'วันนัดประชุม RCA'], ['feedback', 'ข้อความถึงผู้รายงาน']
+    ['source', 'แหล่งข้อมูล'], ['rcaMeeting', 'วันนัดประชุม RCA'], ['feedback', 'ข้อความถึงผู้รายงาน'],
+    ['staffCare', 'การดูแลบุคลากร (Second victim)']
   ],
   RCA: [
     ['irNo', 'IR No.'], ['rcaDate', 'วันที่ทำ RCA'], ['team', 'ทีมวิเคราะห์'], ['timeline', 'ลำดับเหตุการณ์'],
@@ -59,7 +64,7 @@ const SCHEMA = {
     ['actionType', 'ประเภทมาตรการ'], ['strength', 'ระดับความแข็งแรง'], ['ownerDept', 'แผนกรับผิดชอบ'],
     ['ownerName', 'ผู้รับผิดชอบ'], ['dueDate', 'กำหนดเสร็จ'], ['status', 'สถานะ'], ['completedAt', 'วันที่เสร็จ'],
     ['evidence', 'หลักฐาน/ผลการดำเนินการ'], ['effectiveness', 'ประเมินประสิทธิผล'], ['createdAt', 'วันที่สร้าง'],
-    ['updatedAt', 'แก้ไขล่าสุด']
+    ['updatedAt', 'แก้ไขล่าสุด'], ['source', 'แหล่งที่มา']
   ],
   RiskRegister: [
     ['riskId', 'Risk ID'], ['dept', 'แผนก/ทีม'], ['riskName', 'ความเสี่ยง'], ['category', 'ประเภทความเสี่ยง'],
@@ -84,6 +89,27 @@ const SCHEMA = {
   Census: [
     ['month', 'เดือน (yyyy-MM ค.ศ.)'], ['patientDays', 'วันนอนผู้ป่วยใน'], ['admissions', 'รับใหม่ (admit)'],
     ['opdVisits', 'ผู้ป่วยนอก (ครั้ง)'], ['erVisits', 'ผู้ป่วยฉุกเฉิน (ครั้ง)'], ['updatedBy', 'บันทึกโดย'], ['updatedAt', 'แก้ไขล่าสุด']
+  ],
+  Complaints: [
+    ['cmpId', 'เลขที่'], ['receivedAt', 'วันที่รับเรื่อง'], ['channel', 'ช่องทาง'], ['complainant', 'ผู้ร้องเรียน'],
+    ['contact', 'ช่องทางติดต่อกลับ'], ['patientType', 'ประเภทผู้ป่วย'], ['category', 'หมวดเรื่อง'], ['depts', 'หน่วยงานที่เกี่ยวข้อง'],
+    ['detail', 'รายละเอียด'], ['severity', 'ระดับความรุนแรง (1-5)'], ['status', 'สถานะ'], ['ackAt', 'วันที่แจ้งรับเรื่อง'],
+    ['investigation', 'ผลการตรวจสอบ'], ['response', 'การตอบกลับผู้ร้องเรียน'], ['respondedAt', 'วันที่ตอบกลับ'],
+    ['outcome', 'ผลลัพธ์/ความพึงพอใจ'], ['irNo', 'IR ที่เกี่ยวข้อง'], ['dueDate', 'กำหนดตอบกลับ'], ['closedAt', 'วันที่ปิดเรื่อง'],
+    ['createdBy', 'ผู้บันทึก'], ['updatedAt', 'แก้ไขล่าสุด']
+  ],
+  Lessons: [
+    ['lessonId', 'รหัส'], ['title', 'หัวข้อ'], ['whatHappened', 'เกิดอะไรขึ้น'], ['why', 'ทำไมจึงเกิด'], ['whatChanged', 'สิ่งที่เปลี่ยนแปลง'],
+    ['takeaway', 'สิ่งที่ทุกคนควรทำ'], ['category', 'หมวด'], ['sourceIr', 'IR อ้างอิง'], ['quiz', 'แบบทดสอบ (JSON)'],
+    ['published', 'เผยแพร่ (TRUE/FALSE)'], ['publishedAt', 'วันที่เผยแพร่'], ['author', 'ผู้จัดทำ'], ['views', 'เปิดอ่าน'],
+    ['attempts', 'ทำแบบทดสอบ'], ['correct', 'ตอบถูกทุกข้อ'], ['updatedAt', 'แก้ไขล่าสุด']
+  ],
+  Rounds: [
+    ['roundId', 'รหัส'], ['roundDate', 'วันที่ตรวจ'], ['dept', 'หน่วยงาน'], ['auditors', 'ผู้ตรวจ'], ['results', 'ผลการตรวจ (JSON)'],
+    ['score', 'คะแนน (%)'], ['findings', 'ข้อที่ไม่ผ่าน'], ['note', 'ข้อสังเกต'], ['createdBy', 'ผู้บันทึก'], ['createdAt', 'วันที่บันทึก']
+  ],
+  RoundItems: [
+    ['group', 'หมวด'], ['item', 'รายการตรวจ'], ['active', 'ใช้งาน (TRUE/FALSE)']
   ]
 };
 
@@ -111,7 +137,7 @@ const SEVERITY = {
 
 const STATUS = ['ใหม่', 'รับเรื่องแล้ว', 'กำลังวิเคราะห์ (RCA)', 'ดำเนินการแก้ไข', 'ติดตามผล', 'ปิดเรื่อง'];
 const CAPA_STATUS = ['รอดำเนินการ', 'กำลังดำเนินการ', 'เสร็จสิ้น', 'ยกเลิก'];
-const CAPA_TYPES = ['แก้ไข (Corrective)', 'ป้องกัน (Preventive)', 'ปรับระบบ/แนวทางปฏิบัติ', 'อบรม/สื่อสาร'];
+const CAPA_TYPES = ['แก้ไข (Corrective)', 'ป้องกัน (Preventive)', 'ปรับระบบ/แนวทางปฏิบัติ', 'อบรม/สื่อสาร', 'มติที่ประชุม'];
 const CAPA_STRENGTH = ['Strong - ปรับระบบ/forcing function/ออกแบบใหม่', 'Intermediate - checklist/มาตรฐาน/เพิ่มคน', 'Weak - อบรม/เตือน/นโยบาย'];
 const ROOT_CATEGORIES = ['คน (Man)', 'วิธีการ/ระบบงาน (Method)', 'เครื่องมือ/อุปกรณ์ (Machine)',
   'ยา/วัสดุ (Material)', 'สิ่งแวดล้อม (Environment)', 'การสื่อสาร (Communication)', 'นโยบาย/การบริหาร (Management)'];
@@ -170,7 +196,10 @@ const DEFAULT_SETTINGS = [
   ['WEEKLY_SUMMARY', 'TRUE', 'ส่งสรุปประจำสัปดาห์ทุกวันจันทร์ 07:00 น. (TRUE/FALSE)'],
   ['REPEAT_N', '3', 'สัญญาณเหตุการณ์ซ้ำ: เหตุการณ์ประเภทเดียวกันในแผนกเดียวกันกี่ครั้ง'],
   ['REPEAT_DAYS', '30', 'สัญญาณเหตุการณ์ซ้ำ: ภายในกี่วัน'],
-  ['EFFECT_REVIEW_DAYS', '60', 'เตือนประเมินประสิทธิผล CAPA หลังทำเสร็จกี่วัน']
+  ['EFFECT_REVIEW_DAYS', '60', 'เตือนประเมินประสิทธิผล CAPA หลังทำเสร็จกี่วัน'],
+  ['COMPLAINT_ACK_DAYS', '1', 'ข้อร้องเรียน: ต้องแจ้งรับเรื่องภายในกี่วัน'],
+  ['COMPLAINT_DUE_DAYS', '15', 'ข้อร้องเรียน: ต้องตอบกลับผู้ร้องเรียนภายในกี่วัน'],
+  ['LESSON_PUSH', 'TRUE', 'แจ้งเตือนผู้ใช้ทุกคนเมื่อเผยแพร่บทเรียนใหม่ (TRUE/FALSE)']
 ];
 
 /* =========================================================================
@@ -196,7 +225,10 @@ function apiFunctions_() {
     saveRCA: saveRCA, saveAction: saveAction, getActions: getActions, getRegister: getRegister, saveRisk: saveRisk,
     aiAnalyzeRCA: aiAnalyzeRCA, getReport: getReport, exportReportSheet: exportReportSheet,
     pushSubscribe: pushSubscribe, pushUnsubscribe: pushUnsubscribe, pushTest: pushTest, pushBroadcast: pushBroadcast,
-    getUsers: getUsers, saveUser: saveUser, getAnalytics: getAnalytics, saveCensus: saveCensus
+    getUsers: getUsers, saveUser: saveUser, getAnalytics: getAnalytics, saveCensus: saveCensus,
+    getComplaints: getComplaints, saveComplaint: saveComplaint,
+    getLessons: getLessons, lessonView: lessonView, submitQuiz: submitQuiz, getLessonsAdmin: getLessonsAdmin, saveLesson: saveLesson, draftLessonFromIr: draftLessonFromIr,
+    getRoundItems: getRoundItems, getRounds: getRounds, saveRound: saveRound
   };
 }
 
@@ -290,6 +322,7 @@ function setup() {
   ['incidentDate', 'dueDate', 'closedAt'].forEach(k =>
     inc.getRange(2, col_('Incidents', k), inc.getMaxRows() - 1, 1).setNumberFormat('dd/MM/yyyy'));
   addStatusValidation_();
+  if (!readAll_(SH.RITEM).length) DEFAULT_ROUND_ITEMS.forEach(x => append_(SH.RITEM, { group: x[0], item: x[1], active: true }));
 
   // ผู้ใช้ admin เริ่มต้น
   const users = readAll_(SH.USERS);
@@ -354,7 +387,8 @@ function getBootstrap() {
     publicRegister: String(s.PUBLIC_REGISTER).toUpperCase() !== 'FALSE',
     push: pushReady_(s),
     siteUrl: String(s.PUSH_SITE_URL || '').trim(),
-    apiVersion: API_VERSION
+    apiVersion: API_VERSION,
+    staffCare: STAFF_CARE, cmpChannels: CMP_CHANNELS, cmpCategories: CMP_CATEGORIES, cmpStatus: CMP_STATUS
   };
 }
 
@@ -578,14 +612,15 @@ function updateIncident(token, irNo, patch) {
     if (!canSee_(user, r)) throw new Error('ไม่มีสิทธิ์แก้ไขรายงานนี้');
     // หัวหน้าแผนกแก้ได้เฉพาะสถานะ/ความเห็น ; ทีม RM แก้การจัดระดับได้
     const allowed = (user.role === 'DEPT')
-      ? ['status', 'reviewNote', 'rcaMeeting', 'feedback']
-      : ['status', 'reviewNote', 'rcaMeeting', 'feedback', 'riskCategory', 'severity', 'eventTypes', 'respDepts', 'safetyGoal', 'dueDate', 'patientType', 'hn'];
+      ? ['status', 'reviewNote', 'rcaMeeting', 'feedback', 'staffCare']
+      : ['status', 'reviewNote', 'rcaMeeting', 'feedback', 'staffCare', 'riskCategory', 'severity', 'eventTypes', 'respDepts', 'safetyGoal', 'dueDate', 'patientType', 'hn'];
     const before = {};
     const oldStatus = r.status, oldMeet = r.rcaMeeting instanceof Date ? r.rcaMeeting.getTime() : 0;
     allowed.forEach(k => {
       if (patch[k] === undefined) return;
       before[k] = r[k];
       if (k === 'dueDate' || k === 'rcaMeeting') r[k] = parseDate_(patch[k]) || '';
+      else if (k === 'staffCare') r[k] = staffCareJson_(patch[k], user);
       else if (k === 'eventTypes' || k === 'respDepts') r[k] = joinList_(patch[k]);
       else r[k] = clean_(patch[k]);
     });
@@ -655,7 +690,7 @@ function saveAction(token, d) {
       const n = all.reduce((m, a) => Math.max(m, Number(String(a.actionId).replace(/\D/g, '')) || 0), 0) + 1;
       rec = { actionId: 'CA-' + ('0000' + n).slice(-4), createdAt: new Date() };
     }
-    ['irNo', 'riskId', 'action', 'actionType', 'strength', 'ownerDept', 'ownerName', 'evidence', 'effectiveness']
+    ['irNo', 'riskId', 'action', 'actionType', 'strength', 'ownerDept', 'ownerName', 'evidence', 'effectiveness', 'source']
       .forEach(k => { if (d[k] !== undefined) rec[k] = clean_(d[k]); });
     if (!clean_(rec.action)) throw new Error('กรุณาระบุมาตรการ');
     if (user.role === 'DEPT' && !isNew && !inDepts_(user, rec.ownerDept)) throw new Error('ไม่มีสิทธิ์แก้ไขมาตรการของแผนกอื่น');
@@ -1749,6 +1784,7 @@ function buildReport_(user, p) {
       { type: 'table', columns: ['แผนก', 'เป็นผู้รายงาน', 'ต้องแก้ไข', 'คลินิก', 'ทั่วไป', 'ระดับรุนแรง', 'ยังไม่ปิด', 'เกินกำหนด', 'CAPA ค้าง'], rows: data, foot: foot, numeric: true },
       { type: 'text', text: 'หมายเหตุ: 1 รายงานอาจมีหลายแผนกที่ต้องแก้ไข "ระดับรุนแรง" = ระดับที่ต้องทำ RCA (' + rcaReq.join(', ') + ')' }] };
   }
+  if (type === 'meeting') return meetingPack_(user, year, month || (new Date().getMonth() + 1), mask, s);
   throw new Error('ไม่รู้จักประเภทรายงาน ' + type);
 }
 
@@ -1949,7 +1985,7 @@ function pushNewIncident_(rec, s) {
   const sentinel = rec.isSentinel === 'ใช่', rca = rec.rcaRequired === 'ใช่';
   const title = (sentinel ? '🚨 Sentinel ' : rca ? '⚠️ IR ใหม่ ' : '🆕 IR ใหม่ ') + rec.irNo + ' · ระดับ ' + rec.severity;
   const body = rec.riskCategory + ' • ' + (rec.harmClass || '') + '\nแผนกที่ต้องแก้ไข: ' + (rec.respDepts || '-') +
-    (sentinel ? '\nเหตุการณ์ร้ายแรง — โปรดตรวจสอบทันที' : rca ? '\nต้องทำ RCA ภายใน ' + fmtD_(rec.dueDate) : '');
+    (sentinel ? '\nเหตุการณ์ร้ายแรง — โปรดตรวจสอบทันที และดูแลบุคลากรที่เกี่ยวข้อง (Second victim)' : rca ? '\nต้องทำ RCA ภายใน ' + fmtD_(rec.dueDate) : '');
   const r = sendPush_(targets, { title: title, body: body, irNo: rec.irNo, urgent: sentinel || rca }, s);
   log_('system', 'PUSH_NEW', rec.irNo, JSON.stringify(r));
 }
@@ -2256,6 +2292,9 @@ function censusMap_() {
 
 function getAnalytics(token, yearBE) {
   auth_(token, ['ADMIN', 'RM']);
+  return analyticsCore_(yearBE);
+}
+function analyticsCore_(yearBE) {
   const s = settings_();
   const all = readAll_(SH.INC);
   const years = yearsAvailable_(all);
@@ -2402,4 +2441,353 @@ function saveCensus(token, yearBE, rows) {
     log_(user.username, 'SAVE_CENSUS', String(yearBE), n + ' เดือน');
   } finally { lock.releaseLock(); }
   return getAnalytics(token, yearBE);
+}
+
+/* =========================================================================
+ * 19) ข้อร้องเรียน (Complaints)
+ *     - ทีม RM/ADMIN บันทึกและจัดการทุกเรื่อง หัวหน้าแผนกเห็นเฉพาะเรื่องของแผนกตน (ไม่เห็นช่องทางติดต่อผู้ร้อง)
+ *     - กำหนดแจ้งรับเรื่อง COMPLAINT_ACK_DAYS วัน / ตอบกลับ COMPLAINT_DUE_DAYS วัน
+ *     - สร้าง IR เชื่อมกับข้อร้องเรียนได้ (ประเภทเหตุการณ์ 4.ด้านสิทธิผู้ป่วย/ข้อร้องเรียน)
+ * ========================================================================= */
+const CMP_CHANNELS = ['ร้องเรียนด้วยตนเอง', 'โทรศัพท์', 'LINE / สื่อออนไลน์', 'กล่องรับความคิดเห็น', 'จดหมาย/อีเมล', 'สายด่วน สปสช. 1330', 'ศูนย์ดำรงธรรม/หน่วยงานภายนอก', 'อื่น ๆ'];
+const CMP_CATEGORIES = ['พฤติกรรมบริการ', 'การรักษาพยาบาล', 'ระยะเวลารอคอย', 'ค่าใช้จ่าย/สิทธิการรักษา', 'สิ่งแวดล้อม/ความสะอาด', 'ความลับ/สิทธิผู้ป่วย', 'ระบบนัด/ผลตรวจ', 'อื่น ๆ'];
+const CMP_STATUS = ['รับเรื่อง', 'แจ้งรับเรื่องแล้ว', 'กำลังตรวจสอบ', 'ตอบกลับแล้ว', 'ปิดเรื่อง'];
+
+function cmpView_(c, user, today, s) {
+  const o = ser_(c);
+  if (user.role === 'DEPT') { delete o.contact; delete o.complainant; }
+  const ackDays = Number(s.COMPLAINT_ACK_DAYS) || 1;
+  o.ackLate = c.receivedAt instanceof Date && (c.ackAt instanceof Date ? (startOfDay_(c.ackAt) - startOfDay_(c.receivedAt)) / 86400000 > ackDays
+    : c.status === 'รับเรื่อง' && (today - startOfDay_(c.receivedAt)) / 86400000 > ackDays);
+  o.overdue = ['ตอบกลับแล้ว', 'ปิดเรื่อง'].indexOf(c.status) < 0 && c.dueDate instanceof Date && c.dueDate < today;
+  o.daysLeft = c.dueDate instanceof Date && ['ตอบกลับแล้ว', 'ปิดเรื่อง'].indexOf(c.status) < 0 ? Math.round((startOfDay_(c.dueDate) - today) / 86400000) : null;
+  return o;
+}
+function cmpStats_(rows, s) {
+  const ackDays = Number(s.COMPLAINT_ACK_DAYS) || 1;
+  const acked = rows.filter(c => c.ackAt instanceof Date && c.receivedAt instanceof Date);
+  const ackOk = acked.filter(c => (startOfDay_(c.ackAt) - startOfDay_(c.receivedAt)) / 86400000 <= ackDays).length;
+  const resp = rows.filter(c => c.respondedAt instanceof Date && c.dueDate instanceof Date);
+  const respOk = resp.filter(c => startOfDay_(c.respondedAt) <= startOfDay_(c.dueDate)).length;
+  const byCat = {}; rows.forEach(c => inc_(byCat, c.category || 'อื่น ๆ'));
+  return { total: rows.length, open: rows.filter(c => c.status !== 'ปิดเรื่อง').length,
+    ackPct: acked.length ? Math.round(ackOk * 1000 / acked.length) / 10 : null, ackN: ackOk + '/' + acked.length,
+    respPct: resp.length ? Math.round(respOk * 1000 / resp.length) / 10 : null, respN: respOk + '/' + resp.length, byCat: byCat };
+}
+
+function getComplaints(token, f) {
+  const user = auth_(token, ['ADMIN', 'RM', 'DEPT']);
+  const s = settings_(); f = f || {};
+  const today = startOfDay_(new Date());
+  let rows = readAll_(SH.CMP).filter(c => user.role !== 'DEPT' || anyDept_(user, c.depts));
+  const yr = Number(f.year) || 0;
+  if (yr) rows = rows.filter(c => c.receivedAt instanceof Date && c.receivedAt.getFullYear() + 543 === yr);
+  const stats = cmpStats_(rows, s);
+  if (f.open) rows = rows.filter(c => c.status !== 'ปิดเรื่อง');
+  rows.sort((a, b) => (b.receivedAt || 0) - (a.receivedAt || 0));
+  return { stats: stats, rows: rows.map(c => cmpView_(c, user, today, s)) };
+}
+
+function saveComplaint(token, d) {
+  const user = auth_(token, ['ADMIN', 'RM', 'DEPT']);
+  const s = settings_(); d = d || {};
+  let created = null, irMade = null;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const all = readAll_(SH.CMP);
+    let rec = d.cmpId ? all.find(c => c.cmpId === d.cmpId) : null;
+    const isNew = !rec;
+    if (isNew && user.role === 'DEPT') throw new Error('การบันทึกข้อร้องเรียนใหม่ทำโดยทีมความเสี่ยง');
+    if (!isNew && user.role === 'DEPT' && !anyDept_(user, rec.depts)) throw new Error('ไม่มีสิทธิ์');
+    if (isNew) {
+      const y = new Date().getFullYear() + 543;
+      const n = all.filter(c => String(c.cmpId).indexOf('CP' + y) === 0).length + 1;
+      rec = { cmpId: 'CP' + y + '-' + ('000' + n).slice(-3), createdBy: user.displayName, status: 'รับเรื่อง' };
+    }
+    const fields = user.role === 'DEPT' ? ['investigation'] :
+      ['channel', 'complainant', 'contact', 'patientType', 'category', 'detail', 'investigation', 'response', 'outcome', 'irNo'];
+    fields.forEach(k => { if (d[k] !== undefined) rec[k] = clean_(d[k]); });
+    if (user.role !== 'DEPT') {
+      if (d.depts !== undefined) rec.depts = joinList_(d.depts);
+      if (d.receivedAt !== undefined) rec.receivedAt = parseDate_(d.receivedAt) || rec.receivedAt || new Date();
+      if (!(rec.receivedAt instanceof Date)) rec.receivedAt = new Date();
+      if (d.severity !== undefined) { const v = String(d.severity).trim(); if (v && ['1', '2', '3', '4', '5'].indexOf(v) < 0) throw new Error('ระดับความรุนแรงต้องเป็น 1–5'); rec.severity = v; }
+      if (d.status !== undefined) { if (CMP_STATUS.indexOf(d.status) < 0) throw new Error('สถานะไม่ถูกต้อง'); rec.status = d.status; }
+    }
+    if (!clean_(rec.detail)) throw new Error('กรุณาระบุรายละเอียดข้อร้องเรียน');
+    if (!splitList_(rec.depts).length) throw new Error('กรุณาเลือกหน่วยงานที่เกี่ยวข้อง');
+    if (!(rec.dueDate instanceof Date)) rec.dueDate = new Date(startOfDay_(rec.receivedAt).getTime() + (Number(s.COMPLAINT_DUE_DAYS) || 15) * 86400000);
+    const idx = CMP_STATUS.indexOf(rec.status);
+    if (idx >= 1 && !(rec.ackAt instanceof Date)) rec.ackAt = new Date();
+    if (idx >= 3 && !(rec.respondedAt instanceof Date)) rec.respondedAt = new Date();
+    if (idx < 3) rec.respondedAt = '';
+    if (rec.status === 'ปิดเรื่อง') { if (!(rec.closedAt instanceof Date)) rec.closedAt = new Date(); } else rec.closedAt = '';
+    if (idx >= 3 && !clean_(rec.response)) throw new Error('กรุณาบันทึกการตอบกลับผู้ร้องเรียนก่อนเปลี่ยนสถานะเป็น "' + rec.status + '"');
+    rec.updatedAt = new Date();
+    if (isNew) append_(SH.CMP, rec); else writeRow_(SH.CMP, rec._row, rec);
+    log_(user.username, isNew ? 'CREATE_COMPLAINT' : 'UPDATE_COMPLAINT', rec.cmpId, rec.status);
+    if (isNew) created = rec;
+  } finally { lock.releaseLock(); }
+  // สร้าง IR เชื่อมโยง (นอกล็อก เพราะ submitIncident ใช้ล็อกของตัวเอง)
+  const rec = created || readAll_(SH.CMP).find(c => c.cmpId === (d.cmpId || ''));
+  if (d.createIr && rec && !rec.irNo && user.role !== 'DEPT') {
+    const L = lists_();
+    const evt = (L['ประเภทเหตุการณ์'] || []).find(t => /^4\./.test(t)) || '4.ด้านสิทธิผู้ป่วย/จริยธรรม/ข้อร้องเรียน';
+    const cat = (L['ประเภทความเสี่ยง'] || []).find(t => /บริการ/.test(t)) || '2.4 ด้านบริการ';
+    irMade = submitIncident({ incidentDate: fmtD_(rec.receivedAt), reportDept: 'คณะกรรมการความเสี่ยง', reporterName: user.displayName,
+      patientType: rec.patientType, description: '[ข้อร้องเรียน ' + rec.cmpId + ' • ' + rec.category + '] ' + rec.detail,
+      respDepts: splitList_(rec.depts), eventTypes: [evt], riskCategory: cat, severity: rec.severity || '2' });
+    const fresh = readAll_(SH.CMP).find(c => c.cmpId === rec.cmpId);
+    fresh.irNo = irMade.irNo; writeRow_(SH.CMP, fresh._row, fresh);
+  }
+  if (created) {
+    try {
+      const depts = splitList_(created.depts);
+      if (pushOn_(s, 'PUSH_NEW_IR')) sendPush_(pushTargets_(u => isRmRole_(u) || (u.role === 'DEPT' && depts.some(x => inDepts_(u, x)))),
+        { title: '📣 ข้อร้องเรียนใหม่ ' + created.cmpId, body: created.category + ' • ' + created.depts + '\nตอบกลับภายใน ' + fmtD_(created.dueDate), tag: created.cmpId }, s);
+    } catch (e) { log_('system', 'PUSH_ERROR', created.cmpId, e.message); }
+  }
+  const today = startOfDay_(new Date());
+  const out = readAll_(SH.CMP).find(c => c.cmpId === (created ? created.cmpId : d.cmpId));
+  return Object.assign(cmpView_(out, user, today, s), irMade ? { irCreated: irMade.irNo } : {});
+}
+
+/* =========================================================================
+ * 20) คลังบทเรียน (Lessons learned) — พนักงานทุกคนอ่านได้ ทีม RM เป็นผู้เผยแพร่
+ *     ทุกช่องข้อความผ่าน deidentify_ ตอนบันทึก • คำตอบแบบทดสอบตรวจที่เซิร์ฟเวอร์ (ไม่ส่งเฉลยไปหน้าเว็บ)
+ * ========================================================================= */
+const LESSON_TEXT = ['title', 'whatHappened', 'why', 'whatChanged', 'takeaway'];
+function quizParse_(v) { try { const q = JSON.parse(v || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; } }
+function lessonPublic_(l) {
+  return { lessonId: l.lessonId, title: l.title, whatHappened: l.whatHappened, why: l.why, whatChanged: l.whatChanged, takeaway: l.takeaway,
+    category: l.category, publishedAt: fmtD_(l.publishedAt), views: Number(l.views) || 0,
+    quiz: quizParse_(l.quiz).map(q => ({ q: q.q, options: q.options })) };
+}
+function getLessons() {
+  // บทเรียนผ่านการลบข้อมูลระบุตัวตนตอนบันทึกแล้ว — เปิดให้ทุกคนอ่านได้เสมอ
+  return readAll_(SH.LESSON).filter(l => isTrue_(l.published)).sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0)).map(lessonPublic_);
+}
+function isTrue_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+function lessonView(id) {
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) return false;
+  try { const l = readAll_(SH.LESSON).find(x => x.lessonId === id && isTrue_(x.published)); if (l) { l.views = (Number(l.views) || 0) + 1; writeRow_(SH.LESSON, l._row, l); } return !!l; }
+  finally { lock.releaseLock(); }
+}
+function submitQuiz(id, answers) {
+  const l = readAll_(SH.LESSON).find(x => x.lessonId === id && isTrue_(x.published));
+  if (!l) throw new Error('ไม่พบบทเรียน');
+  const q = quizParse_(l.quiz);
+  const res = q.map((x, i) => ({ correct: Number(answers && answers[i]) === Number(x.answer), answer: Number(x.answer), explain: x.explain || '' }));
+  const lock = LockService.getScriptLock();
+  if (lock.tryLock(3000)) {
+    try { const f = readAll_(SH.LESSON).find(x => x.lessonId === id); f.attempts = (Number(f.attempts) || 0) + 1; if (res.every(r => r.correct)) f.correct = (Number(f.correct) || 0) + 1; writeRow_(SH.LESSON, f._row, f); }
+    finally { lock.releaseLock(); }
+  }
+  return { results: res, score: res.filter(r => r.correct).length, total: res.length };
+}
+function getLessonsAdmin(token) {
+  auth_(token, ['ADMIN', 'RM']);
+  return readAll_(SH.LESSON).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(l => Object.assign(ser_(l), { quiz: quizParse_(l.quiz), published: isTrue_(l.published) }));
+}
+function saveLesson(token, d) {
+  const user = auth_(token, ['ADMIN', 'RM']);
+  const s = settings_(); d = d || {};
+  let pushIt = null, out;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const all = readAll_(SH.LESSON);
+    let rec = d.lessonId ? all.find(x => x.lessonId === d.lessonId) : null;
+    const isNew = !rec;
+    if (isNew) { const n = all.reduce((m, x) => Math.max(m, Number(String(x.lessonId).replace(/\D/g, '')) || 0), 0) + 1; rec = { lessonId: 'LS-' + ('000' + n).slice(-3), views: 0, attempts: 0, correct: 0 }; }
+    LESSON_TEXT.forEach(k => { if (d[k] !== undefined) rec[k] = deidentify_(clean_(d[k])).slice(0, k === 'title' ? 120 : 1500); });
+    if (d.category !== undefined) rec.category = clean_(d.category);
+    if (d.sourceIr !== undefined) rec.sourceIr = clean_(d.sourceIr);
+    if (!rec.title) throw new Error('กรุณาระบุหัวข้อบทเรียน');
+    if (d.quiz !== undefined) {
+      const q = (Array.isArray(d.quiz) ? d.quiz : quizParse_(d.quiz)).slice(0, 5).map(x => ({
+        q: deidentify_(clean_(x.q)).slice(0, 300), options: (x.options || []).map(o => deidentify_(clean_(o)).slice(0, 160)).filter(Boolean).slice(0, 5),
+        answer: Number(x.answer), explain: deidentify_(clean_(x.explain)).slice(0, 400) })).filter(x => x.q && x.options.length >= 2);
+      q.forEach((x, i) => { if (!(x.answer >= 0 && x.answer < x.options.length)) throw new Error('ข้อ ' + (i + 1) + ': กรุณาเลือกคำตอบที่ถูก'); });
+      rec.quiz = JSON.stringify(q);
+    }
+    const wasPub = isTrue_(rec.published);
+    if (d.published !== undefined) rec.published = d.published === true || String(d.published).toUpperCase() === 'TRUE';
+    if (rec.published && !(rec.publishedAt instanceof Date)) rec.publishedAt = new Date();
+    if (rec.published && !wasPub) pushIt = rec;
+    rec.author = rec.author || user.displayName; rec.updatedAt = new Date();
+    if (isNew) append_(SH.LESSON, rec); else writeRow_(SH.LESSON, rec._row, rec);
+    log_(user.username, isNew ? 'CREATE_LESSON' : 'UPDATE_LESSON', rec.lessonId, (rec.published ? '[เผยแพร่] ' : '') + rec.title);
+    out = Object.assign(ser_(rec), { quiz: quizParse_(rec.quiz), published: isTrue_(rec.published) });
+  } finally { lock.releaseLock(); }
+  if (pushIt && String(s.LESSON_PUSH).toUpperCase() !== 'FALSE') {
+    try { if (pushReady_(s)) sendPush_(pushTargets_(() => true), { title: '📚 บทเรียนใหม่', body: pushIt.title, tag: 'lesson-' + pushIt.lessonId, link: (s.PUSH_SITE_URL || '') + '#lesson=' + pushIt.lessonId }, s); }
+    catch (e) { log_('system', 'PUSH_ERROR', pushIt.lessonId, e.message); }
+  }
+  return out;
+}
+/** ร่างบทเรียนจาก IR + RCA (ลบข้อมูลระบุตัวตนแล้ว) — ให้ทีมแก้ไขก่อนเผยแพร่ */
+function draftLessonFromIr(token, irNo) {
+  auth_(token, ['ADMIN', 'RM']);
+  const key = normIr_(irNo);
+  const r = readAll_(SH.INC).find(x => normIr_(x.irNo) === key);
+  if (!r) throw new Error('ไม่พบ IR ' + irNo);
+  const rca = readAll_(SH.RCA).find(x => normIr_(x.irNo) === key) || {};
+  const acts = readAll_(SH.CAPA).filter(a => normIr_(a.irNo) === key && a.status !== 'ยกเลิก');
+  return { title: deidentify_(r.riskCategory + ' — ' + String(r.eventTypes).split(',')[0]).slice(0, 120), category: r.safetyGoal || r.riskCategory,
+    whatHappened: deidentify_(String(r.description)).slice(0, 600), why: deidentify_(String(rca.rootCauses || '')).slice(0, 600),
+    whatChanged: deidentify_(acts.map(a => '• ' + a.action).join('\n')).slice(0, 800), takeaway: deidentify_(String(rca.lessons || '')).slice(0, 600), sourceIr: r.irNo };
+}
+
+/* =========================================================================
+ * 21) ตรวจเยี่ยมความเสี่ยง (Risk round) ตาม 2P Safety Goals + สิ่งแวดล้อม
+ *     รายการตรวจแก้ไขได้ในชีต RoundItems • ข้อที่ไม่ผ่านสร้างเป็น CAPA ได้ทันที
+ * ========================================================================= */
+const DEFAULT_ROUND_ITEMS = [
+  ['P - Patient Care Processes', 'ระบุตัวผู้ป่วยด้วย 2 ตัวบ่งชี้ก่อนให้การรักษา/ให้ยา/เจาะเลือด'],
+  ['P - Patient Care Processes', 'ประเมินความเสี่ยงพลัดตกหกล้ม และมีสัญลักษณ์แสดงที่เตียงผู้ป่วยเสี่ยง'],
+  ['P - Patient Care Processes', 'ราวกั้นเตียง/กริ่งเรียกพยาบาลพร้อมใช้งาน'],
+  ['P - Patient Care Processes', 'ส่งต่อข้อมูลระหว่างเวรครบถ้วน (เช่น SBAR)'],
+  ['M - Medication & Blood Safety', 'ยา High Alert แยกเก็บ มีสัญลักษณ์ชัดเจน'],
+  ['M - Medication & Blood Safety', 'ยาชื่อพ้อง/มองคล้าย (LASA) แยกที่วางและติดป้ายเตือน'],
+  ['M - Medication & Blood Safety', 'ตู้เย็นยา/วัคซีน 2–8 °C มีบันทึกอุณหภูมิครบทุกวัน'],
+  ['M - Medication & Blood Safety', 'ไม่พบยาหมดอายุหรือยาไม่มีฉลากบนชั้น/รถยา'],
+  ['I - Infection Control', 'จุดล้างมือ/แอลกอฮอล์เจลพร้อมใช้ทุกจุดบริการ'],
+  ['I - Infection Control', 'สุ่มสังเกตการล้างมือตาม 5 moments ถูกต้อง'],
+  ['I - Infection Control', 'แยกขยะติดเชื้อ/ของมีคมถูกต้อง ภาชนะไม่เกิน 3/4'],
+  ['I - Infection Control', 'อุปกรณ์ปลอดเชื้อไม่หมดอายุ เก็บถูกวิธี'],
+  ['L - Line, Tube, Catheter & Laboratory', 'สายน้ำเกลือ/สายสวนติดฉลากวันที่เปลี่ยน'],
+  ['L - Line, Tube, Catheter & Laboratory', 'สิ่งส่งตรวจติดฉลากถูกคน ครบถ้วนก่อนส่ง'],
+  ['E - Emergency Response', 'รถ Emergency ตรวจสอบครบตามรายการ มีบันทึกทุกวัน'],
+  ['E - Emergency Response', 'เครื่องกระตุกหัวใจ (Defibrillator) ทดสอบพร้อมใช้'],
+  ['ENV - สิ่งแวดล้อม/ความปลอดภัย', 'ถังดับเพลิงพร้อมใช้ ไม่มีสิ่งกีดขวาง ทางหนีไฟและป้ายทางออกชัดเจน'],
+  ['ENV - สิ่งแวดล้อม/ความปลอดภัย', 'พื้นแห้ง ไม่ลื่น มีป้ายเตือนเมื่อพื้นเปียก'],
+  ['ENV - สิ่งแวดล้อม/ความปลอดภัย', 'ปลั๊ก/สายไฟ/อุปกรณ์ไฟฟ้าไม่ชำรุด'],
+  ['Personnel - ความปลอดภัยบุคลากร', 'อุปกรณ์ป้องกันส่วนบุคคล (PPE) เพียงพอและใช้ถูกต้อง'],
+  ['Personnel - ความปลอดภัยบุคลากร', 'สุ่มถามเจ้าหน้าที่: ทราบวิธีรายงานอุบัติการณ์/สแกน QR ได้']
+];
+const ROUND_RESULTS = ['ผ่าน', 'ไม่ผ่าน', 'NA'];
+function getRoundItems(token) {
+  auth_(token, ['ADMIN', 'RM', 'DEPT']);
+  return readAll_(SH.RITEM).filter(x => isActive_(x)).map(x => ({ group: x.group, item: x.item }));
+}
+function getRounds(token, f) {
+  const user = auth_(token, ['ADMIN', 'RM', 'DEPT']); f = f || {};
+  let rows = readAll_(SH.ROUND).filter(r => user.role !== 'DEPT' || inDepts_(user, r.dept));
+  if (f.year) rows = rows.filter(r => r.roundDate instanceof Date && r.roundDate.getFullYear() + 543 === Number(f.year));
+  return rows.sort((a, b) => (b.roundDate || 0) - (a.roundDate || 0)).map(r => Object.assign(ser_(r), { results: quizParse_(r.results) }));
+}
+function saveRound(token, d) {
+  const user = auth_(token, ['ADMIN', 'RM', 'DEPT']); d = d || {};
+  const dept = clean_(d.dept);
+  if ((lists_()['แผนก'] || []).indexOf(dept) < 0) throw new Error('กรุณาเลือกหน่วยงาน');
+  if (user.role === 'DEPT' && !inDepts_(user, dept)) throw new Error('หัวหน้าแผนกตรวจเยี่ยม (self-audit) ได้เฉพาะแผนกตนเอง');
+  const res = (d.results || []).map(x => ({ group: clean_(x.group), item: clean_(x.item), result: ROUND_RESULTS.indexOf(x.result) >= 0 ? x.result : 'NA', note: deidentify_(clean_(x.note)).slice(0, 300) }))
+    .filter(x => x.item);
+  if (!res.length) throw new Error('ไม่มีรายการตรวจ');
+  const pass = res.filter(x => x.result === 'ผ่าน').length, fail = res.filter(x => x.result === 'ไม่ผ่าน');
+  if (!pass && !fail.length) throw new Error('กรุณาบันทึกผลอย่างน้อย 1 ข้อ');
+  let rec;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const all = readAll_(SH.ROUND);
+    const n = all.reduce((m, x) => Math.max(m, Number(String(x.roundId).replace(/\D/g, '')) || 0), 0) + 1;
+    rec = { roundId: 'RD-' + ('0000' + n).slice(-4), roundDate: parseDate_(d.roundDate) || new Date(), dept: dept, auditors: clean_(d.auditors).slice(0, 200),
+      results: JSON.stringify(res), score: Math.round(pass * 1000 / (pass + fail.length)) / 10, findings: fail.length,
+      note: deidentify_(clean_(d.note)).slice(0, 1000), createdBy: user.displayName, createdAt: new Date() };
+    append_(SH.ROUND, rec);
+    log_(user.username, 'SAVE_ROUND', rec.roundId, dept + ' ' + rec.score + '%');
+  } finally { lock.releaseLock(); }
+  const capas = [];
+  if (d.createCapa) fail.forEach(x => {
+    const a = saveAction(token, { action: 'แก้ไขจากการตรวจเยี่ยม: ' + x.item + (x.note ? ' — ' + x.note : ''), actionType: 'แก้ไข (Corrective)',
+      strength: CAPA_STRENGTH[1], ownerDept: dept, ownerName: '', dueDate: fmtD_(new Date(Date.now() + 14 * 86400000)), source: 'ตรวจเยี่ยม ' + rec.roundId });
+    capas.push(a.actionId);
+  });
+  return Object.assign(ser_(rec), { results: res, capas: capas });
+}
+
+/* =========================================================================
+ * 22) ดูแลบุคลากรหลังเหตุการณ์ร้ายแรง (Second victim)
+ * ========================================================================= */
+const STAFF_CARE = ['พูดคุย/ให้กำลังใจผู้เกี่ยวข้องภายใน 24 ชม.', 'ประเมินความพร้อม ปรับเวร/ให้พักตามความเหมาะสม',
+  'แนะนำช่องทางช่วยเหลือ (ที่ปรึกษา/นักจิตวิทยา/สายด่วนสุขภาพจิต 1323)', 'สื่อสารแบบไม่กล่าวโทษ และรักษาความลับของผู้เกี่ยวข้อง', 'ติดตามความเป็นอยู่หลัง 1 สัปดาห์'];
+function staffCareJson_(v, user) {
+  let o = v;
+  if (typeof v === 'string') { try { o = JSON.parse(v || '{}'); } catch (e) { o = {}; } }
+  o = o || {};
+  const done = (o.done || []).filter(x => STAFF_CARE.indexOf(x) >= 0);
+  return JSON.stringify({ done: done, note: deidentify_(clean_(o.note)).slice(0, 500), by: user.displayName, at: fmtDT_(new Date()) });
+}
+
+/* =========================================================================
+ * 23) ชุดเอกสารประชุมคณะกรรมการประจำเดือน (ทีม RM/ADMIN)
+ * ========================================================================= */
+function meetingPack_(user, year, month, mask, s) {
+  if (user.role === 'DEPT') throw new Error('ชุดเอกสารประชุมสำหรับทีมความเสี่ยงเท่านั้น');
+  const all = readAll_(SH.INC);
+  const rcaSet = rcaDoneSet_();
+  const capa = readAll_(SH.CAPA);
+  const gy = year - 543;
+  const mEnd = new Date(gy, month, 0, 23, 59, 59), mStart = new Date(gy, month - 1, 1);
+  const inM = r => { const d = incDate_(r); return d && d >= mStart && d <= mEnd; };
+  const prevStart = new Date(gy, month - 2, 1), prevEnd = new Date(gy, month - 1, 0, 23, 59, 59);
+  const inP = r => { const d = incDate_(r); return d && d >= prevStart && d <= prevEnd; };
+  const cur = all.filter(inM), prev = all.filter(inP);
+  const today = startOfDay_(new Date());
+  const txt = v => mask ? deidentify_(v) : String(v || '');
+  const nm = a => a.filter(r => r.harmClass === 'Near miss').length;
+  const pctS = (a, b) => b ? Math.round(a * 1000 / b) / 10 + '%' : '-';
+  const delta = (a, b) => b ? ((a - b >= 0 ? '+' : '') + Math.round((a - b) * 1000 / b) / 10 + '%') : '-';
+  const census = censusMap_()[gy + '-' + ('0' + month).slice(-2)] || {};
+  const pd = Number(census.patientDays) || 0;
+  const severe = cur.filter(r => r.rcaRequired === 'ใช่' || r.isSentinel === 'ใช่');
+  const cmps = readAll_(SH.CMP).filter(c => c.receivedAt instanceof Date && c.receivedAt >= mStart && c.receivedAt <= mEnd);
+  const cst = cmpStats_(cmps, s);
+  const rounds = readAll_(SH.ROUND).filter(r => r.roundDate instanceof Date && r.roundDate >= mStart && r.roundDate <= mEnd);
+  const lessons = readAll_(SH.LESSON).filter(l => isTrue_(l.published) && l.publishedAt instanceof Date && l.publishedAt >= mStart && l.publishedAt <= mEnd);
+  const rcaPend = all.filter(r => r.rcaRequired === 'ใช่' && !rcaSet[normIr_(r.irNo)] && r.status !== 'ปิดเรื่อง').sort((a, b) => (a.dueDate || 0) - (b.dueDate || 0));
+  const evalDays = Number(s.EFFECT_REVIEW_DAYS) || 60;
+  const capaOver = capa.filter(a => a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก' && a.dueDate instanceof Date && a.dueDate < today);
+  const capaEval = capa.filter(a => needEval_(a, today, evalDays));
+  const resolutions = capa.filter(a => a.actionType === 'มติที่ประชุม' && a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก');
+  const signals = repeatSignals_(all, s, mEnd);
+  let spcSig = [];
+  try { spcSig = analyticsCore_(year).spc.signals.slice(-6); } catch (e) { /* ignore */ }
+  const kpis = computeKpis_(all, year, rcaSet, capa, s);
+  const mName = MONTHS_TH[month - 1] + ' ' + year;
+  const sections = [
+    { type: 'kv', title: '1. ภาพรวมเดือน' + mName + ' (เทียบเดือนก่อน)', items: [
+      ['รายงานทั้งหมด', cur.length + ' เรื่อง (เดือนก่อน ' + prev.length + ', ' + delta(cur.length, prev.length) + ')' + (pd ? ' • ' + r2_(cur.length * 1000 / pd) + ' ต่อ 1,000 วันนอน' : '')],
+      ['ทางคลินิก / ทั่วไป', cur.filter(r => r.riskGroup === 'คลินิก').length + ' / ' + cur.filter(r => r.riskGroup === 'ทั่วไป').length],
+      ['Near miss', pctS(nm(cur), cur.length) + ' (' + nm(cur) + ' : ' + (cur.length - nm(cur)) + ')'],
+      ['ระดับรุนแรง (ต้องทำ RCA) / Sentinel', severe.length + ' / ' + cur.filter(r => r.isSentinel === 'ใช่').length],
+      ['ข้อร้องเรียน', cst.total + ' เรื่อง • แจ้งรับเรื่องทันเวลา ' + (cst.ackPct === null ? '-' : cst.ackPct + '%') + ' • ตอบกลับทันกำหนด ' + (cst.respPct === null ? '-' : cst.respPct + '%')],
+      ['การตรวจเยี่ยมความเสี่ยง', rounds.length + ' ครั้ง' + (rounds.length ? ' • คะแนนเฉลี่ย ' + r2_(rounds.reduce((a, r) => a + Number(r.score || 0), 0) / rounds.length) + '%' : '')],
+      ['RCA ค้างทั้งหมด / CAPA เกินกำหนด / รอประเมินผล', rcaPend.length + ' / ' + capaOver.length + ' / ' + capaEval.length]] },
+    { type: 'table', title: '2. เหตุการณ์ระดับรุนแรงและ Sentinel ในเดือน', columns: ['IR', 'วันที่', 'ประเภท', 'ระดับ', 'แผนกที่ต้องแก้ไข', 'สรุปเหตุการณ์', 'สถานะ', 'RCA'],
+      widths: [8, 9, 12, 6, 14, 33, 10, 8],
+      rows: severe.map(r => [r.irNo, fmtD_(r.incidentDate), r.riskCategory, r.severity + (r.isSentinel === 'ใช่' ? ' ⚠' : ''), r.respDepts, txt(r.description).slice(0, 160), r.status, rcaSet[normIr_(r.irNo)] ? 'ทำแล้ว' : 'ค้าง']) },
+    { type: 'table', title: '3. RCA ที่ยังค้าง (ทั้งหมด)', columns: ['IR', 'ประเภท', 'ระดับ', 'แผนก', 'กำหนดส่ง', 'สถานะกำหนด', 'นัดประชุม'], widths: [10, 16, 7, 22, 12, 18, 15],
+      rows: rcaPend.slice(0, 40).map(r => { const left = r.dueDate instanceof Date ? Math.round((startOfDay_(r.dueDate) - today) / 86400000) : null;
+        return [r.irNo, r.riskCategory, r.severity, r.respDepts, fmtD_(r.dueDate), left === null ? '-' : left < 0 ? 'เกิน ' + (-left) + ' วัน' : 'เหลือ ' + left + ' วัน', fmtD_(r.rcaMeeting) || '-']; }) },
+    { type: 'table', title: '4. มาตรการ (CAPA) เกินกำหนด และรอประเมินประสิทธิผล', columns: ['ID', 'มาตรการ', 'แผนก', 'ผู้รับผิดชอบ', 'กำหนด/เสร็จ', 'ประเด็น'], widths: [8, 42, 14, 14, 11, 11],
+      rows: capaOver.map(a => [a.actionId, txt(a.action).slice(0, 140), a.ownerDept, a.ownerName, fmtD_(a.dueDate), 'เกินกำหนด'])
+        .concat(capaEval.map(a => [a.actionId, txt(a.action).slice(0, 140), a.ownerDept, a.ownerName, fmtD_(a.completedAt), 'รอประเมินผล'])) },
+    { type: 'table', title: '5. สัญญาณที่ต้องจับตา', columns: ['ชนิด', 'รายละเอียด', 'จำนวน/ค่า', 'ข้อเสนอ'], widths: [16, 46, 14, 24],
+      rows: signals.map(g => ['เหตุการณ์ซ้ำ', g.dept + ' • ' + g.eventType + ' (' + g.first + '–' + g.last + ')', g.count + ' ครั้ง/' + g.days + ' วัน', 'ทบทวนเชิงระบบ/RCA'])
+        .concat(spcSig.map(x => ['SPC special cause', x.label + ' — ' + x.flags.join(', '), String(x.value), 'หาสาเหตุเฉพาะ'])) },
+    { type: 'table', title: '6. ข้อร้องเรียนในเดือน', columns: ['เลขที่', 'วันที่', 'หมวด', 'หน่วยงาน', 'สถานะ', 'IR'], widths: [14, 12, 22, 26, 14, 12],
+      rows: cmps.map(c => [c.cmpId, fmtD_(c.receivedAt), c.category, c.depts, c.status, c.irNo || '-']) },
+    { type: 'table', title: '7. การตรวจเยี่ยมความเสี่ยงในเดือน', columns: ['รหัส', 'วันที่', 'หน่วยงาน', 'คะแนน', 'ข้อไม่ผ่าน', 'ข้อสังเกต'], widths: [10, 11, 20, 10, 10, 39],
+      rows: rounds.map(r => [r.roundId, fmtD_(r.roundDate), r.dept, r.score + '%', r.findings, txt(r.note).slice(0, 140)]) },
+    { type: 'table', title: '8. บทเรียนที่เผยแพร่ในเดือน', columns: ['รหัส', 'หัวข้อ', 'เปิดอ่าน', 'ทำแบบทดสอบ', 'ตอบถูกทุกข้อ'], widths: [10, 54, 12, 12, 12],
+      rows: lessons.map(l => [l.lessonId, l.title, Number(l.views) || 0, Number(l.attempts) || 0, Number(l.correct) || 0]) },
+    { type: 'table', title: '9. ตัวชี้วัดระบบบริหารความเสี่ยง ปี ' + year + ' (สะสม)', columns: ['ข้อ', 'ตัวชี้วัด', 'เป้าหมาย', 'ผล', 'รายละเอียด', 'ผ่าน'], widths: [5, 41, 12, 10, 22, 10],
+      rows: kpis.map(k => [k.no, k.name, k.target, k.value === null ? '-' : k.value + (k.unit === '%' ? '%' : k.unit ? ' ' + k.unit : ''), k.detail, k.pass === null ? '-' : k.pass ? '✓' : '✗']) },
+    { type: 'table', title: '10. ติดตามมติที่ประชุมครั้งก่อน', columns: ['ID', 'มติ/ข้อสั่งการ', 'ผู้รับผิดชอบ', 'กำหนด', 'สถานะ'], widths: [8, 50, 18, 12, 12],
+      rows: resolutions.map(a => [a.actionId, a.action, a.ownerDept + (a.ownerName ? ' • ' + a.ownerName : ''), fmtD_(a.dueDate), a.status]) },
+    { type: 'table', title: '11. มติที่ประชุมครั้งนี้ (บันทึกระหว่างประชุม แล้วเพิ่มเป็น CAPA ประเภท "มติที่ประชุม")', columns: ['ลำดับ', 'มติ/ข้อสั่งการ', 'ผู้รับผิดชอบ', 'กำหนด'], widths: [8, 60, 20, 12],
+      rows: [1, 2, 3, 4, 5, 6].map(i => [String(i), ' ', ' ', ' ']) }
+  ];
+  return { title: 'เอกสารประกอบการประชุมคณะกรรมการบริหารความเสี่ยง', subtitle: 'ประจำเดือน' + mName, orientation: 'landscape', hospital: s.HOSPITAL_NAME, sections: sections };
 }

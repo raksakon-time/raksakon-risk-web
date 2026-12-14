@@ -374,6 +374,25 @@ table.heat td{text-align:center;border-radius:6px;padding:6px 4px;min-width:34px
 table.cens input{width:100%;min-width:90px;padding:6px 8px;text-align:right}
 table.cens td{padding:4px 6px}
 .sugL{font-size:13px;margin-top:6px}
+
+/* ===== รอบ 3: ข้อร้องเรียน / บทเรียน / ตรวจเยี่ยม / second victim ===== */
+.lesic{width:42px;height:42px;border-radius:10px;background:var(--okbg);display:grid;place-items:center;font-size:20px;flex:none}
+.lsec{margin:0 0 14px}.lsec h3{font-family:'Prompt',sans-serif;font-size:15.5px;font-weight:600;margin:0 0 6px;color:var(--navy2)}.lsec p{margin:0;white-space:pre-line}
+.qbox{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:10px}
+.qopt{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;margin-top:8px;cursor:pointer;font-weight:400}
+.qopt input{margin-top:4px;width:auto;flex:none}.qopt span{flex:1;text-align:left}.qed .opt input[type=radio]{width:auto;flex:none}.qopt.right{border-color:var(--ok);background:var(--okbg)}.qopt.wrong{border-color:var(--bad);background:var(--badbg)}
+.qexp{margin-top:8px;font-size:14px;color:var(--ink2)}
+.ritem{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--soft);flex-wrap:wrap}
+.ritem .rt{flex:1;min-width:200px}.ritem .rbs{display:flex;gap:4px;flex:none}
+.rb{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;font-family:'Sarabun',sans-serif}
+.rb.on.pass{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:600}.rb.on.fail{background:var(--badbg);border-color:var(--bad);color:var(--bad);font-weight:600}.rb.on.na{background:var(--soft);font-weight:600}
+.ritem input.rn{width:100%;margin-top:6px}
+.rgrp{font-family:'Prompt',sans-serif;font-weight:600;color:var(--navy2);margin:14px 0 2px;font-size:15px}
+.sbar{height:8px;border-radius:6px;background:var(--soft);overflow:hidden;min-width:80px}.sbar i{display:block;height:100%;background:var(--navy)}
+.cstat{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.cstat span{background:var(--soft);border-radius:8px;padding:6px 10px;font-size:14px}.cstat b{font-family:'Prompt',sans-serif}
+.svcard{border-left:4px solid var(--peri)}
+.qed{border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:10px}
+.qed .opt{display:flex;gap:8px;align-items:center;margin-top:6px}.qed .opt input[type=text]{flex:1}
 </style>
 </head>
 <body>
@@ -458,7 +477,9 @@ table.cens td{padding:4px 6px}
 
 <!-- ================= ทะเบียนอุบัติการณ์ (พนักงาน) ================= -->
 <section id="p-list" class="hidden">
-  <div class="card">
+  <div class="card hidden" id="pubSegCard" style="padding:6px 14px 0"><div class="seg" id="pubSeg" style="margin-bottom:0;border:0"><button class="on" data-s="ir" type="button">ทะเบียนอุบัติการณ์</button><button data-s="les" type="button">📚 บทเรียน</button></div></div>
+  <div id="pubLes" class="hidden"><div class="card"><h2>บทเรียนจากเหตุการณ์จริง</h2><p class="sub">เรียนรู้ร่วมกันเพื่อไม่ให้เกิดซ้ำ — ไม่ระบุตัวบุคคล • ทำแบบทดสอบสั้น ๆ ได้</p><div class="list" id="lesList"></div></div></div>
+  <div class="card" id="pubIrCard">
     <div class="row">
       <div class="ic-in" style="flex:1;min-width:200px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pQ" placeholder="ค้นหา IR / คำค้น / แผนก"></div>
       <button class="btn" id="btnPub">ค้นหา</button>
@@ -526,9 +547,12 @@ table.cens td{padding:4px 6px}
         <button class="on" data-m="ir">ทะเบียนอุบัติการณ์</button>
         <button data-m="capa">มาตรการ CAPA</button>
         <button data-m="reg">ทะเบียนความเสี่ยง</button>
-        <button data-m="users" class="adm hidden">ผู้ใช้</button>
-        <button data-m="qr" class="rmonly hidden">QR Code</button>
-        <button data-m="ana" class="rmonly v3 hidden">วิเคราะห์</button>
+        <button data-m="cmp" data-v="4" class="hidden">ข้อร้องเรียน</button>
+        <button data-m="round" data-v="4" class="hidden">ตรวจเยี่ยม</button>
+        <button data-m="ana" data-v="3" class="rmonly hidden">วิเคราะห์</button>
+        <button data-m="les" data-v="4" class="rmonly hidden">บทเรียน</button>
+        <button data-m="qr" data-v="2" class="rmonly hidden">QR Code</button>
+        <button data-m="users" data-v="2" class="adm hidden">ผู้ใช้</button>
       </div>
       <div id="m-ir">
         <div class="row">
@@ -560,6 +584,20 @@ table.cens td{padding:4px 6px}
         <div class="ic-in" style="margin-top:12px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="uQ" placeholder="ค้นหาชื่อ / แผนก / อีเมล"></div>
         <div class="tbl" style="margin-top:12px"><table id="userTbl"></table></div>
       </div>
+      <div id="m-cmp" class="hidden">
+        <div class="row"><div class="cstat" id="cmpStat" style="flex:1;margin:0"></div><label class="row" style="font-weight:400;margin:0"><input type="checkbox" id="cmpOpen" checked> เฉพาะที่ยังไม่ปิด</label>
+          <button class="btn sm rmonly-btn" id="btnCmpNew">+ บันทึกข้อร้องเรียน</button></div>
+        <div class="tbl" style="margin-top:12px"><table id="cmpTbl"></table></div>
+      </div>
+      <div id="m-round" class="hidden">
+        <div class="row"><div class="hint" style="flex:1;margin:0">ตรวจเยี่ยมความเสี่ยงตาม 2P Safety Goals และสิ่งแวดล้อม — หัวหน้าแผนกใช้ตรวจตนเอง (self-audit) ได้ • ข้อที่ไม่ผ่านสร้าง CAPA ได้ทันที</div><button class="btn sm" id="btnRoundNew">+ ตรวจเยี่ยมใหม่</button></div>
+        <div class="tbl" style="margin-top:12px"><table id="roundTbl"></table></div>
+      </div>
+      <div id="m-les" class="hidden">
+        <div class="row"><div class="hint" style="flex:1;margin:0">เผยแพร่บทเรียนจาก RCA ให้พนักงานทุกคนอ่าน (แท็บ "ทะเบียน" → บทเรียน) ระบบลบ HN/ชื่อบุคคลให้อัตโนมัติ</div>
+          <input id="lesFromIr" placeholder="สร้างจาก IR เช่น 1345" style="width:180px"><button class="btn sm sec" id="btnLesFromIr">ร่างจาก IR</button><button class="btn sm" id="btnLesNew">+ บทเรียนใหม่</button></div>
+        <div class="tbl" style="margin-top:12px"><table id="lesTbl"></table></div>
+      </div>
       <div id="m-ana" class="hidden">
         <div class="row"><div class="hint" style="flex:1;margin:0">อัตราต่อ 1,000 วันนอน • กราฟควบคุม (SPC) • สัญญาณเหตุการณ์ซ้ำ • แผนที่ความร้อน แผนก × ประเภท</div>
           <label style="margin:0">ปี พ.ศ.</label><select id="anYear" style="width:120px"></select></div>
@@ -590,8 +628,8 @@ table.cens td{padding:4px 6px}
     <div class="card"><div class="secH"><span class="no">1</span><h2>เลือกรายงาน</h2></div><div class="rtypes" id="rpTypes"></div></div>
     <div class="card"><div class="secH"><span class="no">2</span><h2>กำหนดเงื่อนไข</h2></div>
       <div class="grid" id="rpFilters">
-        <div data-for="incidents summary rca kpi dept"><label>ปี พ.ศ.</label><select id="rpYear"></select></div>
-        <div data-for="incidents rca dept"><label>เดือน</label><select id="rpMonth"></select></div>
+        <div data-for="incidents summary rca kpi dept meeting"><label>ปี พ.ศ.</label><select id="rpYear"></select></div>
+        <div data-for="incidents rca dept meeting"><label>เดือน</label><select id="rpMonth"></select></div>
         <div data-for="incidents"><label>จัดกลุ่ม / แยกตาม</label><select id="rpGroupBy">
           <option value="">ไม่จัดกลุ่ม (เรียงตามวันที่)</option><option value="month">แยกรายเดือน</option><option value="category">แยกตามประเภทความเสี่ยง</option>
           <option value="eventType">แยกตามประเภทเหตุการณ์</option><option value="severity">แยกตามระดับความรุนแรง</option><option value="dept">แยกตามแผนกที่รายงาน</option></select></div>
@@ -758,6 +796,7 @@ api('getBootstrap').then(function (b) {
   $('#pCat').innerHTML = opts(b.lists['ประเภทความเสี่ยง'], '', 'ทุกประเภท');
   $('#pDept').innerHTML = opts(b.lists['แผนก'], '', 'ทุกแผนก');
   if (b.publicRegister === false) $('#nav button[data-p="list"]').classList.add('hidden');
+  initPubSeg(b);
   renderWho();
   applyQrPrefill();
   $('#fReport').addEventListener('reset', function () { setTimeout(applyQrPrefill, 0); });
@@ -930,6 +969,8 @@ function openIrLink(ir) {
   if (TOKEN) openIR(ir); else { PENDING_IR = ir; msg($('#lgMsg'), 'warn', 'เข้าสู่ระบบเพื่อเปิด ' + esc(ir)); }
 }
 function handleDeepLink() {
+  var ml = /[#&]lesson=([^&]+)/.exec(location.hash || '');
+  if (ml && apiV() >= 4) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} goPage('list'); pubSeg('les', decodeURIComponent(ml[1])); return; }
   var m = /[#&]ir=([^&]+)/.exec(location.hash || '');
   if (!m) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -1166,6 +1207,219 @@ function renderAna(a) {
   };
 }
 
+/* ---------------- รอบ 3: บทเรียน (สาธารณะ) ---------------- */
+var LESSONS = null, LES_PENDING = null;
+function initPubSeg(b) {
+  if (apiV() < 4) return;
+  $('#pubSegCard').classList.remove('hidden');
+  if (b.publicRegister === false) { $('#nav button[data-p="list"]').classList.remove('hidden'); $('#pubSeg button[data-s="ir"]').classList.add('hidden'); pubSeg('les'); }
+  $('#pubSeg').onclick = function (e) { var t = e.target.closest('button[data-s]'); if (t) pubSeg(t.dataset.s); };
+}
+function pubSeg(sg, openId) {
+  $$('#pubSeg button').forEach(function (x) { x.classList.toggle('on', x.dataset.s === sg); });
+  $('#pubLes').classList.toggle('hidden', sg !== 'les');
+  $('#pubIrCard').classList.toggle('hidden', sg !== 'ir');
+  $$('#p-list > .card:not(#pubSegCard):not(#pubIrCard), #p-list > div:not(#pubLes):not(.card)').forEach(function (el) { el.classList.toggle('hidden', sg !== 'ir'); });
+  if (sg === 'les') { LES_PENDING = openId || null; loadLessons(); }
+}
+function loadLessons() {
+  api('getLessons').then(function (rows) {
+    LESSONS = rows;
+    $('#lesList').innerHTML = rows.length ? rows.map(function (l) {
+      return '<div class="li" data-les="' + esc(l.lessonId) + '"><div class="lesic">📚</div><div class="mid"><div class="t">' + esc(l.title) + '</div><div class="s">' + esc(l.takeaway || l.whatChanged || '') + '</div>' +
+        '<div class="m"><span>' + esc(l.category || '') + '</span><span>' + IC.cal + ' ' + esc(l.publishedAt) + '</span><span>👁 ' + l.views + '</span>' + (l.quiz.length ? '<span class="badge b-info">แบบทดสอบ ' + l.quiz.length + ' ข้อ</span>' : '') + '</div></div></div>';
+    }).join('') : '<div class="hint" style="text-align:center;padding:24px">ยังไม่มีบทเรียนที่เผยแพร่</div>';
+    if (LES_PENDING) { var id = LES_PENDING; LES_PENDING = null; openLesson(id); }
+  }).catch(function (e) { msg($('#lesList'), 'err', esc(e.message)); });
+}
+$('#lesList').onclick = function (e) { var li = e.target.closest('[data-les]'); if (li) openLesson(li.dataset.les); };
+function openLesson(id) {
+  var l = (LESSONS || []).find(function (x) { return x.lessonId === id; }); if (!l) return;
+  api('lessonView', id).catch(function () {});
+  var sec = function (t, v) { return v ? '<div class="lsec"><h3>' + t + '</h3><p>' + esc(v) + '</p></div>' : ''; };
+  var h = '<div class="mhead"><span class="lesic">📚</span><h2>' + esc(l.title) + '</h2><button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div><div class="card">' +
+    '<div class="hint" style="margin:0 0 12px">' + esc(l.category || '') + ' • เผยแพร่ ' + esc(l.publishedAt) + '</div>' +
+    sec('เกิดอะไรขึ้น', l.whatHappened) + sec('ทำไมจึงเกิด', l.why) + sec('สิ่งที่เปลี่ยนแปลงแล้ว', l.whatChanged) + sec('✅ สิ่งที่ทุกคนควรทำ', l.takeaway) + '</div>';
+  if (l.quiz.length) h += '<div class="card"><h2>แบบทดสอบ</h2><p class="sub">ไม่ระบุชื่อ — ใช้วัดความเข้าใจโดยรวม</p>' + l.quiz.map(function (q, qi) {
+    return '<div class="qbox" data-q="' + qi + '"><b>' + (qi + 1) + '. ' + esc(q.q) + '</b>' + q.options.map(function (o, oi) {
+      return '<label class="qopt"><input type="radio" name="q' + qi + '" value="' + oi + '"> <span>' + esc(o) + '</span></label>';
+    }).join('') + '<div class="qexp"></div></div>';
+  }).join('') + '<div id="qMsg"></div><button class="btn" id="btnQuiz" style="margin-top:12px">ส่งคำตอบ</button></div>';
+  openModal(h);
+  if ($('#btnQuiz')) $('#btnQuiz').onclick = function () {
+    var ans = l.quiz.map(function (q, qi) { var c = $('input[name="q' + qi + '"]:checked'); return c ? +c.value : -1; });
+    if (ans.indexOf(-1) >= 0) return msg($('#qMsg'), 'err', 'กรุณาตอบให้ครบทุกข้อ');
+    this.disabled = true;
+    api('submitQuiz', l.lessonId, ans).then(function (r) {
+      r.results.forEach(function (x, qi) {
+        var box = $('.qbox[data-q="' + qi + '"]');
+        $$('.qopt', box).forEach(function (lab, oi) { lab.classList.toggle('right', oi === x.answer); lab.classList.toggle('wrong', oi === ans[qi] && !x.correct); $('input', lab).disabled = true; });
+        $('.qexp', box).textContent = (x.correct ? '✓ ถูกต้อง' : '✗ ยังไม่ถูก') + (x.explain ? ' — ' + x.explain : '');
+      });
+      msg($('#qMsg'), r.score === r.total ? 'ok' : 'warn', 'ได้ ' + r.score + ' / ' + r.total + ' คะแนน' + (r.score === r.total ? ' เยี่ยมมาก! 🎉' : ' — ทบทวนคำอธิบายด้านบน'));
+    }).catch(function (e) { msg($('#qMsg'), 'err', esc(e.message)); });
+  };
+}
+/* ---------------- รอบ 3: ข้อร้องเรียน ---------------- */
+var CMPS = [];
+$('#cmpOpen').onchange = function () { loadCmp(); };
+$('#btnCmpNew').onclick = function () { cmpForm(null); };
+function loadCmp() {
+  api('getComplaints', TOKEN, { open: $('#cmpOpen').checked }).then(function (r) {
+    CMPS = r.rows; var st = r.stats;
+    $('#cmpStat').innerHTML = '<span>ทั้งหมด <b>' + st.total + '</b></span><span>ยังไม่ปิด <b>' + st.open + '</b></span>' +
+      '<span>แจ้งรับเรื่องทันเวลา <b>' + (st.ackPct === null ? '-' : st.ackPct + '%') + '</b> (' + st.ackN + ')</span><span>ตอบกลับทันกำหนด <b>' + (st.respPct === null ? '-' : st.respPct + '%') + '</b> (' + st.respN + ')</span>';
+    $('#cmpTbl').innerHTML = '<tr><th>เลขที่</th><th>รับเรื่อง</th><th>หมวด</th><th>หน่วยงาน</th><th>สถานะ</th><th>กำหนดตอบกลับ</th><th>IR</th></tr>' + (r.rows.length ? r.rows.map(function (c) {
+      return '<tr class="click" data-cmp="' + esc(c.cmpId) + '"><td><b>' + esc(c.cmpId) + '</b></td><td>' + esc(c.receivedAt) + (c.ackLate ? ' <span class="badge b-warn">แจ้งรับช้า</span>' : '') + '</td><td>' + esc(c.category) +
+        '</td><td>' + esc(c.depts) + '</td><td><span class="badge ' + (c.status === 'ปิดเรื่อง' ? 'b-ok' : 'b-info') + '">' + esc(c.status) + '</span></td><td' + (c.overdue ? ' style="color:var(--coral);font-weight:600"' : '') + '>' +
+        esc(c.dueDate) + (c.daysLeft !== null ? '<div class="hint" style="margin:0">' + (c.daysLeft < 0 ? 'เกิน ' + (-c.daysLeft) + ' วัน' : 'เหลือ ' + c.daysLeft + ' วัน') + '</div>' : '') + '</td><td>' + esc(c.irNo || '-') + '</td></tr>';
+    }).join('') : '<tr><td colspan="7" class="hint" style="text-align:center">ไม่มีรายการ</td></tr>');
+  }).catch(function (e) { alert(e.message); });
+}
+$('#cmpTbl').onclick = function (e) { var tr = e.target.closest('tr[data-cmp]'); if (tr) cmpForm(CMPS.find(function (c) { return c.cmpId === tr.dataset.cmp; })); };
+function cmpForm(c) {
+  var isNew = !c, rm = USER.role !== 'DEPT'; c = c || { receivedAt: todayStr(), status: 'รับเรื่อง', depts: '' };
+  var ds = String(c.depts || '').split(/\s*,\s*/).filter(Boolean);
+  var ro = function (k, v) { return '<dt>' + k + '</dt><dd>' + esc(v || '-') + '</dd>'; };
+  var h = '<div class="mhead"><h2>' + (isNew ? 'บันทึกข้อร้องเรียน' : 'ข้อร้องเรียน ' + esc(c.cmpId)) + '</h2>' + (c.status ? '<span class="badge b-info">' + esc(c.status) + '</span>' : '') +
+    '<button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div><div class="card">';
+  if (rm) h += '<div class="grid"><div><label>วันที่รับเรื่อง</label><input type="date" id="cfDate" value="' + esc(c.receivedAt) + '"></div>' +
+    '<div><label>ช่องทาง</label><select id="cfCh">' + opts(B.cmpChannels, c.channel) + '</select></div>' +
+    '<div><label>หมวดเรื่อง</label><select id="cfCat">' + opts(B.cmpCategories, c.category) + '</select></div>' +
+    '<div><label>ระดับความรุนแรง (1–5)</label><select id="cfSev">' + opts(['1', '2', '3', '4', '5'], c.severity) + '</select></div>' +
+    '<div><label>ผู้ร้องเรียน</label><input id="cfWho" value="' + esc(c.complainant) + '" placeholder="ชื่อ หรือ ไม่ประสงค์ออกนาม"></div>' +
+    '<div><label>ช่องทางติดต่อกลับ</label><input id="cfContact" value="' + esc(c.contact) + '" placeholder="เบอร์โทร/LINE (เห็นเฉพาะทีม RM)"></div>' +
+    '<div><label>ประเภทผู้ป่วย</label><select id="cfPt">' + opts(B.lists['ประเภทผู้ป่วย'] || [], c.patientType) + '</select></div>' +
+    '<div><label>สถานะ</label><select id="cfSt">' + opts(B.cmpStatus, c.status, false) + '</select></div></div>' +
+    '<label style="margin-top:12px">หน่วยงานที่เกี่ยวข้อง <span class="req">*</span></label><div class="dpick"><div class="chips" id="cfDepts">' + (B.lists['แผนก'] || []).map(function (d) { return '<span class="chip' + (ds.indexOf(d) >= 0 ? ' on' : '') + '" data-v="' + esc(d) + '">' + esc(d) + '</span>'; }).join('') + '</div></div>' +
+    '<label style="margin-top:12px">รายละเอียด <span class="req">*</span></label><textarea id="cfDetail">' + esc(c.detail) + '</textarea>';
+  else h += '<dl class="kv">' + ro('วันที่รับเรื่อง', c.receivedAt) + ro('หมวด', c.category) + ro('หน่วยงาน', c.depts) + ro('รายละเอียด', c.detail) + ro('กำหนดตอบกลับ', c.dueDate) + '</dl>';
+  h += '<label style="margin-top:12px">ผลการตรวจสอบของหน่วยงาน</label><textarea id="cfInv">' + esc(c.investigation) + '</textarea>';
+  if (rm) h += '<label style="margin-top:12px">การตอบกลับผู้ร้องเรียน</label><textarea id="cfResp" placeholder="ต้องบันทึกก่อนเปลี่ยนสถานะเป็น ตอบกลับแล้ว">' + esc(c.response) + '</textarea>' +
+    '<label style="margin-top:12px">ผลลัพธ์/ความพึงพอใจ</label><input id="cfOut" value="' + esc(c.outcome) + '">' +
+    (c.irNo ? '<div class="hint" style="margin-top:10px">เชื่อมกับ <a href="#" id="cfIr">' + esc(c.irNo) + '</a></div>' : '<label class="row" style="margin-top:12px;font-weight:400"><input type="checkbox" id="cfMkIr"> สร้างรายงานอุบัติการณ์ (IR) เชื่อมกับเรื่องนี้</label>');
+  h += '<div id="cfMsg"></div><button class="btn" id="cfSave" style="margin-top:14px">บันทึก</button></div>';
+  openModal(h);
+  if ($('#cfDepts')) $('#cfDepts').onclick = function (e) { var x = e.target.closest('.chip'); if (x) x.classList.toggle('on'); };
+  if ($('#cfIr')) $('#cfIr').onclick = function (e) { e.preventDefault(); openIR(c.irNo); };
+  $('#cfSave').onclick = function () {
+    var d = { cmpId: c.cmpId, investigation: $('#cfInv').value };
+    if (rm) Object.assign(d, { receivedAt: $('#cfDate').value, channel: $('#cfCh').value, category: $('#cfCat').value, severity: $('#cfSev').value, complainant: $('#cfWho').value,
+      contact: $('#cfContact').value, patientType: $('#cfPt').value, status: $('#cfSt').value, depts: chipVals($('#cfDepts')), detail: $('#cfDetail').value,
+      response: $('#cfResp').value, outcome: $('#cfOut').value, createIr: $('#cfMkIr') ? $('#cfMkIr').checked : false });
+    api('saveComplaint', TOKEN, d).then(function (r) {
+      closeModal(); loadCmp();
+      if (r.irCreated) alert('บันทึกแล้ว และสร้าง ' + r.irCreated + ' เชื่อมกับข้อร้องเรียนนี้');
+    }).catch(function (e) { msg($('#cfMsg'), 'err', esc(e.message)); });
+  };
+}
+/* ---------------- รอบ 3: ตรวจเยี่ยมความเสี่ยง ---------------- */
+var ROUNDS = [], RITEMS = null;
+$('#btnRoundNew').onclick = function () { (RITEMS ? Promise.resolve(RITEMS) : api('getRoundItems', TOKEN)).then(function (it) { RITEMS = it; roundForm(); }).catch(function (e) { alert(e.message); }); };
+function loadRounds() {
+  api('getRounds', TOKEN, {}).then(function (rows) {
+    ROUNDS = rows;
+    $('#roundTbl').innerHTML = '<tr><th>รหัส</th><th>วันที่</th><th>หน่วยงาน</th><th>คะแนน</th><th>ข้อไม่ผ่าน</th><th>ผู้ตรวจ</th></tr>' + (rows.length ? rows.map(function (r) {
+      return '<tr class="click" data-round="' + esc(r.roundId) + '"><td>' + esc(r.roundId) + '</td><td>' + esc(r.roundDate) + '</td><td><b>' + esc(r.dept) + '</b></td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="sbar" style="flex:1"><i style="width:' + (+r.score || 0) + '%"></i></div><b>' + esc(r.score) + '%</b></div></td>' +
+        '<td>' + (r.findings ? '<span class="badge b-bad">' + r.findings + '</span>' : '<span class="badge b-ok">0</span>') + '</td><td>' + esc(r.auditors) + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" class="hint" style="text-align:center">ยังไม่มีการตรวจเยี่ยม</td></tr>');
+  }).catch(function (e) { alert(e.message); });
+}
+$('#roundTbl').onclick = function (e) {
+  var tr = e.target.closest('tr[data-round]'); if (!tr) return;
+  var r = ROUNDS.find(function (x) { return x.roundId === tr.dataset.round; });
+  openModal('<div class="mhead"><h2>ตรวจเยี่ยม ' + esc(r.roundId) + ' • ' + esc(r.dept) + '</h2><button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div><div class="card">' +
+    '<p>วันที่ ' + esc(r.roundDate) + ' • ผู้ตรวจ ' + esc(r.auditors || '-') + ' • คะแนน <b>' + esc(r.score) + '%</b></p>' +
+    r.results.map(function (x) { return '<div class="ritem"><div class="rt">' + esc(x.item) + (x.note ? '<div class="hint" style="margin:0">' + esc(x.note) + '</div>' : '') + '</div><span class="badge ' + (x.result === 'ผ่าน' ? 'b-ok' : x.result === 'ไม่ผ่าน' ? 'b-bad' : '') + '">' + esc(x.result) + '</span></div>'; }).join('') +
+    (r.note ? '<p style="margin-top:12px"><b>ข้อสังเกต:</b> ' + esc(r.note) + '</p>' : '') + '</div>');
+};
+function roundForm() {
+  var depts = USER.role === 'DEPT' ? myDepts() : (B.lists['แผนก'] || []), g = '';
+  var h = '<div class="mhead"><h2>ตรวจเยี่ยมความเสี่ยง</h2><button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div><div class="card">' +
+    '<div class="grid"><div><label>หน่วยงาน <span class="req">*</span></label><select id="roDept">' + opts(depts, depts.length === 1 ? depts[0] : '', depts.length !== 1) + '</select></div>' +
+    '<div><label>วันที่ตรวจ</label><input type="date" id="roDate" value="' + todayStr() + '"></div><div><label>ผู้ตรวจ</label><input id="roWho" value="' + esc(USER.displayName) + '"></div></div>' +
+    '<div class="row" style="margin-top:10px"><span class="hint" style="flex:1;margin:0">กดผลแต่ละข้อ — ข้อที่ไม่ผ่านให้ระบุสิ่งที่พบ (ไม่ระบุชื่อบุคคล/HN)</span><b id="roScore">-</b></div>';
+  RITEMS.forEach(function (x, k) {
+    if (x.group !== g) { g = x.group; h += '<div class="rgrp">' + esc(g) + '</div>'; }
+    h += '<div class="ritem" data-k="' + k + '"><div class="rt">' + esc(x.item) + '<input class="rn hidden" placeholder="สิ่งที่พบ"></div><div class="rbs"><button type="button" class="rb pass" data-r="ผ่าน">ผ่าน</button><button type="button" class="rb fail" data-r="ไม่ผ่าน">ไม่ผ่าน</button><button type="button" class="rb na" data-r="NA">NA</button></div></div>';
+  });
+  h += '<label style="margin-top:12px">ข้อสังเกตเพิ่มเติม</label><textarea id="roNote"></textarea>' +
+    '<label class="row" style="margin-top:10px;font-weight:400"><input type="checkbox" id="roCapa" checked> สร้างมาตรการแก้ไข (CAPA) จากข้อที่ไม่ผ่านอัตโนมัติ (กำหนด 14 วัน)</label>' +
+    '<div id="roMsg"></div><button class="btn" id="roSave" style="margin-top:12px">บันทึกผลการตรวจ</button></div>';
+  openModal(h);
+  var score = function () {
+    var p = $$('#modalBox .rb.on.pass').length, f = $$('#modalBox .rb.on.fail').length;
+    $('#roScore').textContent = p + f ? 'คะแนน ' + Math.round(p * 1000 / (p + f)) / 10 + '% (' + p + '/' + (p + f) + ')' : '-';
+  };
+  $('#modalBox').onclick = function (e) {
+    var b = e.target.closest('.rb'); if (!b) return;
+    var row = b.closest('.ritem'); $$('.rb', row).forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('.rn', row).classList.toggle('hidden', b.dataset.r !== 'ไม่ผ่าน'); score();
+  };
+  $('#roSave').onclick = function () {
+    if (!$('#roDept').value) return msg($('#roMsg'), 'err', 'กรุณาเลือกหน่วยงาน');
+    var res = $$('#modalBox .ritem[data-k]').map(function (row) { var x = RITEMS[+row.dataset.k], on = $('.rb.on', row); return { group: x.group, item: x.item, result: on ? on.dataset.r : 'NA', note: $('.rn', row).value }; });
+    if (!res.some(function (x) { return x.result !== 'NA'; })) return msg($('#roMsg'), 'err', 'กรุณาบันทึกผลอย่างน้อย 1 ข้อ');
+    var btn = this; btn.disabled = true;
+    api('saveRound', TOKEN, { dept: $('#roDept').value, roundDate: $('#roDate').value, auditors: $('#roWho').value, results: res, note: $('#roNote').value, createCapa: $('#roCapa').checked })
+      .then(function (r) { closeModal(); loadRounds(); if (r.capas.length) alert('บันทึกแล้ว คะแนน ' + r.score + '% • สร้าง CAPA ' + r.capas.length + ' รายการ: ' + r.capas.join(', ')); })
+      .catch(function (e) { btn.disabled = false; msg($('#roMsg'), 'err', esc(e.message)); });
+  };
+}
+/* ---------------- รอบ 3: จัดการบทเรียน (RM/ADMIN) ---------------- */
+var LESA = [];
+$('#btnLesNew').onclick = function () { lessonForm({}); };
+$('#btnLesFromIr').onclick = function () { var v = $('#lesFromIr').value.trim(); if (!v) return; api('draftLessonFromIr', TOKEN, /^\d+$/.test(v) ? 'No.' + v : v).then(lessonForm).catch(function (e) { alert(e.message); }); };
+function loadLesAdmin() {
+  api('getLessonsAdmin', TOKEN).then(function (rows) {
+    LESA = rows;
+    $('#lesTbl').innerHTML = '<tr><th>รหัส</th><th>หัวข้อ</th><th>สถานะ</th><th>เปิดอ่าน</th><th>แบบทดสอบ (ถูกทุกข้อ/ทำ)</th><th>IR</th></tr>' + (rows.length ? rows.map(function (l) {
+      return '<tr class="click" data-les="' + esc(l.lessonId) + '"><td>' + esc(l.lessonId) + '</td><td><b>' + esc(l.title) + '</b></td><td><span class="badge ' + (l.published ? 'b-ok' : '') + '">' + (l.published ? 'เผยแพร่ ' + esc(l.publishedAt) : 'ร่าง') + '</span></td>' +
+        '<td>' + (+l.views || 0) + '</td><td>' + (l.quiz.length ? (+l.correct || 0) + ' / ' + (+l.attempts || 0) : '-') + '</td><td>' + esc(l.sourceIr || '-') + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" class="hint" style="text-align:center">ยังไม่มีบทเรียน — กด "ร่างจาก IR" หรือ "+ บทเรียนใหม่"</td></tr>');
+  }).catch(function (e) { alert(e.message); });
+}
+$('#lesTbl').onclick = function (e) { var tr = e.target.closest('tr[data-les]'); if (tr) lessonForm(LESA.find(function (l) { return l.lessonId === tr.dataset.les; })); };
+function lessonForm(l) {
+  l = l || {}; var quiz = (l.quiz || []).slice();
+  var ta = function (id, lab, v, ph) { return '<label style="margin-top:12px">' + lab + '</label><textarea id="' + id + '" placeholder="' + esc(ph || '') + '">' + esc(v || '') + '</textarea>'; };
+  var h = '<div class="mhead"><h2>' + (l.lessonId ? 'บทเรียน ' + esc(l.lessonId) : 'บทเรียนใหม่') + '</h2><button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div><div class="card">' +
+    '<div class="msg warn" style="margin-top:0">ระบบลบ HN/ชื่อบุคคลอัตโนมัติ แต่กรุณาอ่านทวนก่อนเผยแพร่ — เขียนเชิงระบบ ไม่กล่าวโทษบุคคล</div>' +
+    '<label>หัวข้อ <span class="req">*</span></label><input id="lfT" value="' + esc(l.title) + '" maxlength="120">' +
+    '<div class="grid"><div><label>หมวด</label><input id="lfC" value="' + esc(l.category) + '" placeholder="เช่น M - Medication & Blood Safety"></div><div><label>IR อ้างอิง</label><input id="lfIr" value="' + esc(l.sourceIr) + '"></div></div>' +
+    ta('lfWh', 'เกิดอะไรขึ้น', l.whatHappened) + ta('lfWy', 'ทำไมจึงเกิด (สาเหตุเชิงระบบ)', l.why) + ta('lfCh', 'สิ่งที่เปลี่ยนแปลงแล้ว', l.whatChanged) + ta('lfTk', 'สิ่งที่ทุกคนควรทำ', l.takeaway, 'เช่น ยืนยันตัวผู้ป่วยด้วยชื่อ-สกุลและวันเกิดทุกครั้งก่อนให้ยา') +
+    '<div class="row" style="margin-top:14px"><b style="flex:1">แบบทดสอบ (ไม่บังคับ สูงสุด 5 ข้อ)</b><button type="button" class="btn sm ghost" id="lfAddQ">+ เพิ่มคำถาม</button></div><div id="lfQ"></div>' +
+    '<label class="row" style="margin-top:14px;font-weight:400"><input type="checkbox" id="lfPub"' + (l.published ? ' checked' : '') + '> เผยแพร่ให้พนักงานทุกคนอ่าน' + (l.published ? '' : ' (และแจ้งเตือนบนมือถือ)') + '</label>' +
+    '<div id="lfMsg"></div><button class="btn" id="lfSave" style="margin-top:12px">บันทึก</button></div>';
+  openModal(h);
+  var qHtml = function () {
+    $('#lfQ').innerHTML = quiz.map(function (q, qi) {
+      return '<div class="qed" data-qi="' + qi + '"><div class="row"><b style="flex:1">ข้อ ' + (qi + 1) + '</b><button type="button" class="btn sm ghost qdel">ลบ</button></div><input class="qq" value="' + esc(q.q) + '" placeholder="คำถาม">' +
+        [0, 1, 2, 3].map(function (oi) { return '<div class="opt"><input type="radio" name="ans' + qi + '" value="' + oi + '"' + (+q.answer === oi ? ' checked' : '') + ' title="คำตอบที่ถูก"><input type="text" class="qo" value="' + esc((q.options || [])[oi] || '') + '" placeholder="ตัวเลือก ' + (oi + 1) + (oi > 1 ? ' (ไม่บังคับ)' : '') + '"></div>'; }).join('') +
+        '<input class="qx" value="' + esc(q.explain) + '" placeholder="คำอธิบายเฉลย" style="margin-top:6px"><div class="hint" style="margin:4px 0 0">เลือกวงกลมหน้าตัวเลือกที่ถูก</div></div>';
+    }).join('');
+  };
+  var readQ = function () {
+    return $$('#lfQ .qed').map(function (el, qi) {
+      var opts2 = $$('.qo', el).map(function (x) { return x.value.trim(); }), a = $('input[name="ans' + qi + '"]:checked', el);
+      var kept = [], map = {}; opts2.forEach(function (o, i) { if (o) { map[i] = kept.length; kept.push(o); } });
+      return { q: $('.qq', el).value.trim(), options: kept, answer: a && map[+a.value] !== undefined ? map[+a.value] : -1, explain: $('.qx', el).value.trim() };
+    });
+  };
+  qHtml();
+  $('#lfAddQ').onclick = function () { quiz = readQ(); if (quiz.length >= 5) return; quiz.push({ q: '', options: [], answer: 0 }); qHtml(); };
+  $('#lfQ').onclick = function (e) { var d = e.target.closest('.qdel'); if (!d) return; quiz = readQ(); quiz.splice(+d.closest('.qed').dataset.qi, 1); qHtml(); };
+  $('#lfSave').onclick = function () {
+    var q = readQ().filter(function (x) { return x.q; });
+    if (q.some(function (x) { return x.options.length < 2 || x.answer < 0; })) return msg($('#lfMsg'), 'err', 'แต่ละคำถามต้องมีอย่างน้อย 2 ตัวเลือก และเลือกคำตอบที่ถูก');
+    var d = { lessonId: l.lessonId, title: $('#lfT').value, category: $('#lfC').value, sourceIr: $('#lfIr').value, whatHappened: $('#lfWh').value, why: $('#lfWy').value,
+      whatChanged: $('#lfCh').value, takeaway: $('#lfTk').value, quiz: q, published: $('#lfPub').checked };
+    if (d.published && !l.published && !confirm('เผยแพร่ "' + d.title + '" ให้พนักงานทุกคน?')) return;
+    api('saveLesson', TOKEN, d).then(function () { closeModal(); if ($('#m-les') && !$('#m-les').classList.contains('hidden')) loadLesAdmin(); else alert('บันทึกบทเรียนแล้ว — ดูได้ที่แท็บ บทเรียน'); })
+      .catch(function (e) { msg($('#lfMsg'), 'err', esc(e.message)); });
+  };
+}
+
 /* ---------------- report form ---------------- */
 $('#deptFilter').oninput = function () {
   var q = this.value.trim(); $$('#cDept .chip').forEach(function (c) { c.classList.toggle('hidden', q && c.dataset.v.indexOf(q) < 0); });
@@ -1336,11 +1590,15 @@ function doLogoutLocal() {
 }
 function showManage() {
   $('#loginBox').classList.toggle('hidden', !!TOKEN); $('#mgBox').classList.toggle('hidden', !TOKEN);
-  $$('.sub-tabs .adm').forEach(function (b) { b.classList.toggle('hidden', !USER || USER.role !== 'ADMIN' || apiV() < 2); });
-  $$('.sub-tabs .rmonly').forEach(function (b) { b.classList.toggle('hidden', !USER || USER.role === 'DEPT' || apiV() < (b.classList.contains('v3') ? 3 : 2)); });
+  $$('.sub-tabs button').forEach(function (b) {
+    var hide = !USER || apiV() < +(b.dataset.v || 1) || (b.classList.contains('adm') && USER.role !== 'ADMIN') || (b.classList.contains('rmonly') && USER.role === 'DEPT');
+    b.classList.toggle('hidden', hide);
+  });
+  $$('.rmonly-btn').forEach(function (b) { b.classList.toggle('hidden', !USER || USER.role === 'DEPT'); });
   var cur = $('.sub-tabs button.on');
+  if (!TOKEN) return;
   if (cur && cur.classList.contains('hidden')) $('.sub-tabs button[data-m="ir"]').click();
-  else if (TOKEN) { if (!cur || cur.dataset.m === 'ir') loadIR(); }
+  else if (!cur || cur.dataset.m === 'ir') loadIR();
   if (TOKEN) renderPushHint();
 }
 $('#btnLogin').onclick = function () {
@@ -1363,8 +1621,8 @@ $('#lgP').onkeydown = function (e) { if (e.key === 'Enter') $('#btnLogin').click
 $$('.sub-tabs button').forEach(function (b) {
   b.onclick = function () {
     $$('.sub-tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    ['ir', 'capa', 'reg', 'users', 'qr', 'ana'].forEach(function (m) { $('#m-' + m).classList.toggle('hidden', m !== b.dataset.m); });
-    if (b.dataset.m === 'ana') loadAna();
+    ['ir', 'capa', 'reg', 'users', 'qr', 'ana', 'cmp', 'round', 'les'].forEach(function (m) { $('#m-' + m).classList.toggle('hidden', m !== b.dataset.m); });
+    if (b.dataset.m === 'ana') loadAna(); if (b.dataset.m === 'cmp') loadCmp(); if (b.dataset.m === 'round') loadRounds(); if (b.dataset.m === 'les') loadLesAdmin();
     if (b.dataset.m === 'ir') loadIR(); if (b.dataset.m === 'capa') loadCapa(); if (b.dataset.m === 'reg') loadReg();
     if (b.dataset.m === 'users') loadUsers(); if (b.dataset.m === 'qr') qrInit();
   };
@@ -1441,8 +1699,17 @@ function renderIR() {
     '<label style="margin-top:12px">ปัจจัยเอื้อ (Contributing factors)</label><textarea id="rcContrib">' + esc(rca.contributing) + '</textarea>' +
     '<label style="margin-top:12px">บทเรียน/การเรียนรู้ที่จะเผยแพร่</label><textarea id="rcLesson">' + esc(rca.lessons) + '</textarea>' +
     '<div id="rcMsg"></div><button class="btn sm" id="btnRca" style="margin-top:12px">บันทึก RCA</button>' +
+    (isRM && apiV() >= 4 && rca.rootCauses ? ' <button class="btn sm sec" id="btnLesson" style="margin-top:12px">📚 สร้างบทเรียนจากเรื่องนี้</button>' : '') +
     (rca.createdBy ? '<span class="hint"> บันทึกโดย ' + esc(rca.createdBy) + ' • ' + esc(rca.updatedAt) + (rca.aiAssisted ? ' • AI ช่วยร่าง: ' + esc(rca.aiAssisted) : '') + '</span>' : '') + '</div>';
 
+  // Second victim
+  if (apiV() >= 4 && (i.isSentinel || i.rcaRequired)) {
+    var sc = {}; try { sc = JSON.parse(i.staffCare || '{}'); } catch (e) {}
+    h += '<div class="card svcard"><h2>💚 ดูแลบุคลากรที่เกี่ยวข้อง (Second victim)</h2><p class="sub">เหตุการณ์รุนแรงกระทบจิตใจผู้ปฏิบัติงานด้วย — ไม่ต้องระบุชื่อในบันทึกนี้</p>' +
+      B.staffCare.map(function (x, k) { return '<label class="row" style="font-weight:400;margin:6px 0"><input type="checkbox" class="scx" value="' + esc(x) + '"' + ((sc.done || []).indexOf(x) >= 0 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') +
+      '<input id="scNote" value="' + esc(sc.note || '') + '" placeholder="บันทึกเพิ่มเติม (ไม่ระบุชื่อ)" style="margin-top:6px"><div id="scMsg"></div><button class="btn sm" id="btnSc" style="margin-top:10px">บันทึก</button>' +
+      (sc.by ? '<span class="hint"> ล่าสุดโดย ' + esc(sc.by) + ' • ' + esc(sc.at) + '</span>' : '') + '</div>';
+  }
   // CAPA
   h += '<div class="card"><div class="row"><h2 style="margin:0">มาตรการแก้ไข/ป้องกัน (CAPA)</h2><button class="btn sm right" id="btnAddAct">+ เพิ่มมาตรการ</button></div>' +
     '<div class="tbl" style="margin-top:10px"><table id="irCapaTbl">' + capaHead() + CUR.actions.map(capaRow).join('') + '</table></div></div>';
@@ -1452,6 +1719,11 @@ function renderIR() {
   if ($('#btnAi')) $('#btnAi').onclick = function () { runAi(i); };
 
   $('#rcCats').onclick = function (e) { var c = e.target.closest('.chip'); if (c) c.classList.toggle('on'); };
+  if ($('#btnSc')) $('#btnSc').onclick = function () {
+    var v = { done: $$('.scx').filter(function (x) { return x.checked; }).map(function (x) { return x.value; }), note: $('#scNote').value };
+    api('updateIncident', TOKEN, i.irNo, { staffCare: v }).then(function (r) { CUR.incident.staffCare = r.staffCare; msg($('#scMsg'), 'ok', 'บันทึกแล้ว'); }).catch(function (e) { msg($('#scMsg'), 'err', esc(e.message)); });
+  };
+  if ($('#btnLesson')) $('#btnLesson').onclick = function () { api('draftLessonFromIr', TOKEN, i.irNo).then(function (d) { lessonForm(d); }).catch(function (e) { alert(e.message); }); };
   if ($('#btnMeet')) $('#btnMeet').onclick = function () {
     api('updateIncident', TOKEN, i.irNo, { rcaMeeting: $('#rcMeet').value }).then(function (r) { CUR.incident.rcaMeeting = r.rcaMeeting; msg($('#meetMsg'), 'ok', r.rcaMeeting ? 'บันทึกนัด ' + esc(r.rcaMeeting) + ' แล้ว — แจ้งผู้เกี่ยวข้องแล้ว' : 'ยกเลิกนัดแล้ว'); loadIR(); })
       .catch(function (e) { msg($('#meetMsg'), 'err', esc(e.message)); });
@@ -1559,6 +1831,7 @@ function capaForm(a, after) {
     '<div><label>กำหนดเสร็จ</label><input type="date" id="caDue" value="' + esc(a.dueDate) + '"></div>' +
     '<div><label>สถานะ</label><select id="caStatus">' + opts(B.capaStatus, a.status || 'รอดำเนินการ', false) + '</select></div>' +
     '<div><label>ประเมินประสิทธิผล</label><select id="caEff">' + opts(['รอประเมิน', 'ได้ผล - ไม่เกิดซ้ำ', 'ได้ผลบางส่วน', 'ไม่ได้ผล - ต้องทบทวน'], a.effectiveness) + '</select></div></div>' +
+    (a.source ? '<div class="hint" style="margin-top:8px">แหล่งที่มา: ' + esc(a.source) + '</div>' : '') +
     '<label style="margin-top:12px">หลักฐาน/ผลการดำเนินการ</label><textarea id="caEv">' + esc(a.evidence) + '</textarea><div id="caMsg"></div>' +
     '<div class="row" style="margin-top:16px"><button class="btn" id="caSave">บันทึก</button><button class="btn ghost" id="caCancel">ยกเลิก</button></div></div>';
   document.body.appendChild(box);
@@ -1649,11 +1922,14 @@ var RP_TYPES = [
   { t: 'capa', n: 'ติดตามมาตรการ CAPA', d: 'มาตรการค้าง / เกินกำหนด สรุปรายแผนก', ic: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>' },
   { t: 'kpi', n: 'ตัวชี้วัด (KPI)', d: '12 ตัวชี้วัด เทียบกับปีก่อน', ic: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>' },
   { t: 'dept', n: 'สรุปรายแผนก', d: 'จำนวนรายงาน ระดับรุนแรง ค้าง เกินกำหนด', ic: '<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-6h6v6"/>' },
-  { t: 'register', n: 'ทะเบียนความเสี่ยง', d: 'Risk Register + Risk Matrix', ic: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>' }
+  { t: 'register', n: 'ทะเบียนความเสี่ยง', d: 'Risk Register + Risk Matrix', ic: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>' },
+  { t: 'meeting', n: 'เอกสารประชุมกรรมการประจำเดือน', d: 'สรุป 11 หัวข้อ: รุนแรง RCA CAPA สัญญาณ ร้องเรียน ตรวจเยี่ยม บทเรียน KPI มติ', rm: 4, ic: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/>' }
 ];
 var RP_CUR = 'incidents', REP = null, REP_P = null;
 function renderRpTypes() {
-  $('#rpTypes').innerHTML = RP_TYPES.map(function (x) {
+  var avail = RP_TYPES.filter(function (x) { return !x.rm || (USER && USER.role !== 'DEPT' && apiV() >= x.rm); });
+  if (!avail.some(function (x) { return x.t === RP_CUR; })) RP_CUR = 'incidents';
+  $('#rpTypes').innerHTML = avail.map(function (x) {
     return '<div class="rtype' + (x.t === RP_CUR ? ' on' : '') + '" data-t="' + x.t + '"><div class="ri"><svg class="i" viewBox="0 0 24 24">' + x.ic + '</svg></div><div><b>' + esc(x.n) + '</b><small>' + esc(x.d) + '</small></div></div>';
   }).join('');
   pickType(RP_CUR);
@@ -1668,6 +1944,7 @@ function pickType(t) {
 function showPrint() {
   $('#rpLogin').classList.toggle('hidden', !!TOKEN); $('#rpBox').classList.toggle('hidden', !TOKEN);
   if (USER) $('#btnSheet').classList.toggle('hidden', USER.role === 'DEPT');
+  if (TOKEN) renderRpTypes();
 }
 function rpParams() {
   var v = function (id) { return $(id).value; };
