@@ -12,7 +12,14 @@ window.RM_API = 'https://script.google.com/macros/s/AKfycbysm_sP6ZeNfiphp_Oje1jz
  * ค่าเหล่านี้เปิดเผยได้ (เป็นค่าสาธารณะของเว็บ) — ห้ามใส่ไฟล์กุญแจ service account ที่นี่เด็ดขาด
  * ปล่อยเป็น null = ปิดการแจ้งเตือน (ปุ่มกระดิ่งจะไม่แสดง)
  */
-window.RM_PUSH = null;
+window.RM_PUSH = {
+  apiKey: 'AIzaSyAF5-NPrvBg-m7Tj97MTRB6gJcautn2Upk',
+  authDomain: 'rm-raksakon.firebaseapp.com',
+  projectId: 'rm-raksakon',
+  messagingSenderId: '138664589',
+  appId: '1:138664589:web:c34583da51ce13190960c4',
+  vapidKey: 'BLN-lmzIZ8hUPIZ5QkckB1pqNlBnJeSOvXremOY5BEjc26h-Y4xoql5NgnnQl0Jz7VTaU9JxYDPDK2xZle6XTL4'
+};
 /* ตัวอย่างเมื่อได้ค่าแล้ว:
 window.RM_PUSH = {
   apiKey: 'AIza...',
