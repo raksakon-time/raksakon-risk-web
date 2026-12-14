@@ -17,7 +17,7 @@
  * ========================================================================= */
 const APP_NAME = 'ระบบบริหารความเสี่ยงและความปลอดภัย (HA)';
 const TZ = 'Asia/Bangkok';
-const API_VERSION = 4;  // เพิ่มทุกครั้งที่มีฟีเจอร์ใหม่ฝั่งเซิร์ฟเวอร์ — หน้าเว็บเปิดฟีเจอร์ตามเลขนี้
+const API_VERSION = 5;  // เพิ่มทุกครั้งที่มีฟีเจอร์ใหม่ฝั่งเซิร์ฟเวอร์ — หน้าเว็บเปิดฟีเจอร์ตามเลขนี้
 
 const SH = {
   INC: 'Incidents',        // ทะเบียนอุบัติการณ์ (IR)
@@ -35,7 +35,8 @@ const SH = {
   CMP: 'Complaints',       // ข้อร้องเรียน
   LESSON: 'Lessons',       // คลังบทเรียน
   ROUND: 'Rounds',         // บันทึกการตรวจเยี่ยมความเสี่ยง
-  RITEM: 'RoundItems'      // รายการตรวจ (แก้ไขได้)
+  RITEM: 'RoundItems',     // รายการตรวจ (แก้ไขได้)
+  AISUM: 'AiSummaries'     // สรุปประเด็นประจำเดือนโดย AI (เก็บไว้ใช้ซ้ำ)
 };
 
 /** [key, หัวคอลัมน์ภาษาไทย] — ห้ามสลับลำดับคอลัมน์ในชีต */
@@ -110,6 +111,9 @@ const SCHEMA = {
   ],
   RoundItems: [
     ['group', 'หมวด'], ['item', 'รายการตรวจ'], ['active', 'ใช้งาน (TRUE/FALSE)']
+  ],
+  AiSummaries: [
+    ['month', 'เดือน (yyyy-MM ค.ศ.)'], ['result', 'ผลสรุป (JSON)'], ['model', 'โมเดล'], ['createdBy', 'ผู้สร้าง'], ['createdAt', 'วันที่สร้าง']
   ]
 };
 
@@ -199,7 +203,8 @@ const DEFAULT_SETTINGS = [
   ['EFFECT_REVIEW_DAYS', '60', 'เตือนประเมินประสิทธิผล CAPA หลังทำเสร็จกี่วัน'],
   ['COMPLAINT_ACK_DAYS', '1', 'ข้อร้องเรียน: ต้องแจ้งรับเรื่องภายในกี่วัน'],
   ['COMPLAINT_DUE_DAYS', '15', 'ข้อร้องเรียน: ต้องตอบกลับผู้ร้องเรียนภายในกี่วัน'],
-  ['LESSON_PUSH', 'TRUE', 'แจ้งเตือนผู้ใช้ทุกคนเมื่อเผยแพร่บทเรียนใหม่ (TRUE/FALSE)']
+  ['LESSON_PUSH', 'TRUE', 'แจ้งเตือนผู้ใช้ทุกคนเมื่อเผยแพร่บทเรียนใหม่ (TRUE/FALSE)'],
+  ['AI_PUBLIC_HOURLY', '20', 'จำนวนครั้ง/ชั่วโมง ที่พนักงาน (ไม่ต้องล็อกอิน) ใช้ AI ช่วยเลือกประเภท/ระดับในแบบรายงานได้ — 0 = ปิด']
 ];
 
 /* =========================================================================
@@ -228,7 +233,8 @@ function apiFunctions_() {
     getUsers: getUsers, saveUser: saveUser, getAnalytics: getAnalytics, saveCensus: saveCensus,
     getComplaints: getComplaints, saveComplaint: saveComplaint,
     getLessons: getLessons, lessonView: lessonView, submitQuiz: submitQuiz, getLessonsAdmin: getLessonsAdmin, saveLesson: saveLesson, draftLessonFromIr: draftLessonFromIr,
-    getRoundItems: getRoundItems, getRounds: getRounds, saveRound: saveRound
+    getRoundItems: getRoundItems, getRounds: getRounds, saveRound: saveRound,
+    aiSuggestReport: aiSuggestReport, similarCases: similarCases, aiMonthlySummary: aiMonthlySummary
   };
 }
 
@@ -2789,5 +2795,139 @@ function meetingPack_(user, year, month, mask, s) {
     { type: 'table', title: '11. มติที่ประชุมครั้งนี้ (บันทึกระหว่างประชุม แล้วเพิ่มเป็น CAPA ประเภท "มติที่ประชุม")', columns: ['ลำดับ', 'มติ/ข้อสั่งการ', 'ผู้รับผิดชอบ', 'กำหนด'], widths: [8, 60, 20, 12],
       rows: [1, 2, 3, 4, 5, 6].map(i => [String(i), ' ', ' ', ' ']) }
   ];
+  const ai = aiSummaryCached_(gy + '-' + ('0' + month).slice(-2));
+  if (ai) {
+    sections.push({ type: 'pagebreak' });
+    sections.push({ type: 'text', title: '12. สรุปประเด็นประจำเดือนโดย AI (ร่าง — ทีมต้องทบทวน)', text: ai.result.summary || '' });
+    if ((ai.result.themes || []).length) sections.push({ type: 'table', columns: ['ประเด็น', 'จำนวน', 'IR', 'ข้อสังเกต'], widths: [24, 8, 20, 48],
+      rows: ai.result.themes.map(t => [t.title, t.count, (t.irNos || []).join(', '), t.insight]) });
+    if ((ai.result.actions || []).length) sections.push({ type: 'table', title: 'ข้อเสนอเชิงระบบ', columns: ['ข้อเสนอ', 'ระดับความแข็งแรง', 'ผู้รับผิดชอบที่เสนอ'], widths: [60, 18, 22],
+      rows: ai.result.actions.map(a => [a.action, a.strength, a.owner]) });
+  }
   return { title: 'เอกสารประกอบการประชุมคณะกรรมการบริหารความเสี่ยง', subtitle: 'ประจำเดือน' + mName, orientation: 'landscape', hospital: s.HOSPITAL_NAME, sections: sections };
+}
+
+/* =========================================================================
+ * 24) AI ช่วยเพิ่มเติม (Claude) — ข้อมูลผ่าน deidentify_ ก่อนส่งทุกครั้ง
+ *     - aiSuggestReport: พนักงานกดขอคำแนะนำประเภท/ระดับขณะกรอกรายงาน (จำกัดครั้งต่อชั่วโมง)
+ *     - aiMonthlySummary: สรุปประเด็นประจำเดือนให้คณะกรรมการ (เก็บผลไว้ในชีต AiSummaries)
+ *   similarCases ไม่ใช้ AI — เทียบความคล้ายของข้อความ (character trigram) + ประเภท ภายในระบบเอง
+ * ========================================================================= */
+function aiSuggestReport(d) {
+  const s = settings_(); d = d || {};
+  if (!aiReady_(s)) throw new Error('ระบบยังไม่เปิดใช้ AI');
+  const lim = Number(s.AI_PUBLIC_HOURLY);
+  if (!(lim > 0)) throw new Error('ปิดการใช้ AI ในแบบรายงานอยู่');
+  const text = deidentify_(clean_(d.description)).slice(0, 1500);
+  if (text.replace(/\s/g, '').length < 15) throw new Error('กรุณาเขียนรายละเอียดเหตุการณ์ก่อน (อย่างน้อย 1–2 ประโยค)');
+  const cache = CacheService.getScriptCache(), k = 'ai_pub_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMddHH');
+  const n = Number(cache.get(k) || 0) + 1;
+  if (n > lim) throw new Error('มีผู้ใช้ AI ครบโควตาชั่วโมงนี้แล้ว — กรุณาเลือกเองตามคู่มือ');
+  cache.put(k, String(n), 3700);
+  aiQuota_(s);
+  const L = lists_();
+  const sev = SEVERITY.clinical.concat(SEVERITY.general).map(x => x.code + ' = ' + x.label).join('\n');
+  const system = 'คุณเป็นผู้ช่วยทีมบริหารความเสี่ยงโรงพยาบาลตามมาตรฐาน HA ประเทศไทย ช่วยพนักงานจัดประเภทรายงานอุบัติการณ์ ' +
+    'ตอบเป็น JSON เท่านั้น เลือกค่าจากรายการที่ให้แบบตรงตัวอักษร ประเมินระดับความรุนแรงจาก "ผลที่เกิดขึ้นจริง" ไม่ใช่ที่อาจเกิด ' +
+    'ความเสี่ยงทางคลินิก (ประเภท 1.x) ใช้ระดับ A–I ความเสี่ยงทั่วไป (2.x) ใช้ระดับ 1–5';
+  const prompt = 'ประเภทเหตุการณ์ (เลือก 1–3):\n' + (L['ประเภทเหตุการณ์'] || []).join('\n') +
+    '\n\nประเภทความเสี่ยง (เลือก 1):\n' + (L['ประเภทความเสี่ยง'] || []).join('\n') + '\n\n2P Safety Goals (เลือก 1 หรือว่าง):\n' + (L['2P Safety Goals'] || []).join('\n') +
+    '\n\nระดับความรุนแรง:\n' + sev + '\n\nประเภทผู้ป่วย: ' + clean_(d.patientType) + '\nสถานที่: ' + clean_(d.location) +
+    '\nรายละเอียดเหตุการณ์ (ลบข้อมูลระบุตัวตนแล้ว):\n' + text + (d.immediateAction ? '\nการแก้ไขเบื้องต้น: ' + deidentify_(clean_(d.immediateAction)).slice(0, 500) : '') +
+    '\n\nตอบ JSON: {"eventTypes":["..."],"riskCategory":"...","severity":"รหัสระดับ","safetyGoal":"...","reason":"เหตุผลสั้น ๆ 1–2 ประโยคภาษาไทย","needsMoreInfo":"ข้อมูลที่ควรเขียนเพิ่ม (ถ้ามี)"}';
+  const r = callClaude_(system, prompt, s, 700);
+  const o = aiParseJson_(r.text, r.stop);
+  const pick = (v, list) => list.indexOf(String(v || '').trim()) >= 0 ? String(v).trim() : '';
+  const ev = (Array.isArray(o.eventTypes) ? o.eventTypes : [o.eventTypes]).map(v => pick(v, L['ประเภทเหตุการณ์'] || [])).filter(Boolean).slice(0, 3);
+  const cat = pick(o.riskCategory, L['ประเภทความเสี่ยง'] || []);
+  let sv = String(o.severity || '').trim().toUpperCase().charAt(0);
+  const grp = /^1\./.test(cat) ? 'clinical' : /^2\./.test(cat) ? 'general' : '';
+  if (!sevGroup_(sv) || (grp && sevGroup_(sv) !== grp)) sv = '';
+  log_('public', 'AI_SUGGEST', '', r.model + ' in:' + (r.usage.input_tokens || 0) + ' out:' + (r.usage.output_tokens || 0));
+  return { eventTypes: ev, riskCategory: cat, severity: sv, safetyGoal: pick(o.safetyGoal, L['2P Safety Goals'] || []),
+    reason: String(o.reason || '').slice(0, 300), needsMoreInfo: String(o.needsMoreInfo || '').slice(0, 300) };
+}
+
+function trigrams_(t) {
+  const x = deidentify_(String(t || '')).toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/[\s.,:;()\-\/"'!?0-9]+/g, '');
+  const set = {}; for (let i = 0; i + 3 <= x.length; i++) set[x.substr(i, 3)] = 1;
+  return set;
+}
+function jaccard_(a, b) {
+  const ka = Object.keys(a); if (!ka.length) return 0;
+  let inter = 0; ka.forEach(k => { if (b[k]) inter++; });
+  return inter / (ka.length + Object.keys(b).length - inter);
+}
+function similarCases(token, irNo) {
+  const user = auth_(token, ['ADMIN', 'RM', 'DEPT']);
+  const s = settings_();
+  const all = readAll_(SH.INC);
+  const me = all.find(x => normIr_(x.irNo) === normIr_(irNo));
+  if (!me) throw new Error('ไม่พบ IR ' + irNo);
+  if (!canSee_(user, me)) throw new Error('ไม่มีสิทธิ์');
+  const openPool = String(s.PUBLIC_REGISTER).toUpperCase() !== 'FALSE';
+  const pool = all.filter(r => r !== me && (openPool || canSee_(user, r)));
+  const tg = trigrams_(me.description), ev = splitList_(me.eventTypes);
+  const rca = {}; readAll_(SH.RCA).forEach(x => rca[normIr_(x.irNo)] = x);
+  const acts = {}; readAll_(SH.CAPA).forEach(a => { if (a.irNo) (acts[normIr_(a.irNo)] = acts[normIr_(a.irNo)] || []).push(a); });
+  return pool.map(r => {
+    let sc = jaccard_(tg, trigrams_(r.description));
+    if (r.riskCategory === me.riskCategory) sc += 0.08;
+    sc += Math.min(0.16, splitList_(r.eventTypes).filter(t => ev.indexOf(t) >= 0).length * 0.08);
+    return { r: r, sc: sc };
+  }).filter(x => x.sc >= 0.18).sort((a, b) => b.sc - a.sc).slice(0, 5).map(x => {
+    const k = normIr_(x.r.irNo), rc = rca[k];
+    return { irNo: x.r.irNo, incidentDate: fmtD_(x.r.incidentDate), riskCategory: x.r.riskCategory, severity: String(x.r.severity), status: x.r.status,
+      respDepts: x.r.respDepts, score: Math.round(x.sc * 100), canOpen: canSee_(user, x.r),
+      summary: deidentify_(x.r.description).slice(0, 220), rootCause: rc ? deidentify_(rc.rootCauses).slice(0, 240) : '',
+      actions: (acts[k] || []).filter(a => a.status !== 'ยกเลิก').map(a => ({ action: deidentify_(a.action).slice(0, 160), strength: String(a.strength || '').split(' ')[0], status: a.status, effectiveness: a.effectiveness || '' })) };
+  });
+}
+
+function aiSummaryCached_(key) {
+  const row = readAll_(SH.AISUM).filter(x => (x.month instanceof Date ? monthKey_(x.month) : String(x.month)) === key).pop();
+  if (!row) return null;
+  try { return { result: JSON.parse(row.result), model: row.model, createdBy: row.createdBy, createdAt: fmtDT_(row.createdAt) }; } catch (e) { return null; }
+}
+function aiMonthlySummary(token, yearBE, month, force) {
+  const user = auth_(token, ['ADMIN', 'RM']);
+  const s = settings_();
+  const gy = Number(yearBE) - 543, m = Number(month);
+  if (!(m >= 1 && m <= 12) || !(gy > 2000)) throw new Error('เดือน/ปีไม่ถูกต้อง');
+  const key = gy + '-' + ('0' + m).slice(-2);
+  const hit = aiSummaryCached_(key);
+  if (hit && !force) return Object.assign({ cached: true, month: key }, hit);
+  if (!aiReady_(s)) throw new Error('ระบบยังไม่เปิดใช้ AI (ตั้งค่า Claude API key ที่เมนูในชีต)');
+  const all = readAll_(SH.INC);
+  const rows = all.filter(r => { const d = incDate_(r); return d && monthKey_(d) === key; });
+  if (!rows.length) throw new Error('ไม่มีรายงานในเดือนนี้');
+  aiQuota_(s);
+  const mEnd = new Date(gy, m, 0, 23, 59, 59);
+  const sig = repeatSignals_(all, s, mEnd);
+  const cmps = readAll_(SH.CMP).filter(c => c.receivedAt instanceof Date && monthKey_(c.receivedAt) === key);
+  const list = rows.slice(0, 150).map(r => r.irNo + ' | ' + r.riskCategory + ' | ระดับ ' + r.severity + ' | ' + splitList_(r.eventTypes).join('/') + ' | ' + (r.respDepts || '') + ' | ' +
+    deidentify_(String(r.description).replace(/\s+/g, ' ')).slice(0, 220)).join('\n');
+  const system = 'คุณเป็นที่ปรึกษาด้านความปลอดภัยผู้ป่วยและการบริหารความเสี่ยงโรงพยาบาลตามมาตรฐาน HA ประเทศไทย มุมมองเชิงระบบ ไม่กล่าวโทษบุคคล ' +
+    'ตอบเป็นภาษาไทยในรูปแบบ JSON เท่านั้น อ้างอิงเลข IR ที่ให้มาจริงเท่านั้น ห้ามแต่งข้อมูล';
+  const prompt = 'สรุปรายงานอุบัติการณ์เดือน ' + MONTHS_TH[m - 1] + ' ' + yearBE + ' (' + rows.length + ' เรื่อง' + (rows.length > 150 ? ' แสดง 150 เรื่องแรก' : '') + ')\n' +
+    'รูปแบบ: IR | ประเภทความเสี่ยง | ระดับ | ประเภทเหตุการณ์ | แผนกที่ต้องแก้ไข | รายละเอียด (ลบข้อมูลระบุตัวตนแล้ว)\n' + list +
+    '\n\nสัญญาณเหตุการณ์ซ้ำ: ' + (sig.length ? sig.map(g => g.dept + ' • ' + g.eventType + ' ' + g.count + ' ครั้ง').join('; ') : 'ไม่มี') +
+    '\nข้อร้องเรียนในเดือน: ' + cmps.length + ' เรื่อง' + (cmps.length ? ' (' + cmps.map(c => c.category).join(', ') + ')' : '') +
+    '\n\nตอบ JSON: {"summary":"ภาพรวม 3–5 ประโยค","themes":[{"title":"ประเด็น","count":จำนวน,"irNos":["No.xxxx"],"insight":"ข้อสังเกตเชิงระบบ"}],' +
+    '"emerging":["ความเสี่ยงที่เริ่มเห็นแนวโน้ม"],"actions":[{"action":"ข้อเสนอเชิงระบบที่ทำได้จริง","strength":"Strong/Intermediate/Weak","owner":"หน่วยงาน/ทีมที่ควรรับผิดชอบ"}],' +
+    '"positive":["สิ่งที่ทำได้ดี เช่น การรายงาน near miss"]} — themes 3–6 ข้อ actions 3–5 ข้อ เน้น Strong/Intermediate';
+  const r = callClaude_(system, prompt, s, Math.max(2500, Number(s.AI_MAX_TOKENS) || 4000));
+  const o = aiParseJson_(r.text, r.stop);
+  const valid = {}; rows.forEach(x => valid[normIr_(x.irNo)] = x.irNo);
+  const result = {
+    summary: String(o.summary || '').slice(0, 1500),
+    themes: (o.themes || []).slice(0, 8).map(t => ({ title: String(t.title || '').slice(0, 120), count: Number(t.count) || 0,
+      irNos: (t.irNos || []).map(x => valid[normIr_(x)]).filter(Boolean).slice(0, 12), insight: String(t.insight || '').slice(0, 500) })),
+    emerging: (o.emerging || []).slice(0, 6).map(x => String(x).slice(0, 300)),
+    actions: (o.actions || []).slice(0, 6).map(a => ({ action: String(a.action || '').slice(0, 400), strength: String(a.strength || '').slice(0, 20), owner: String(a.owner || '').slice(0, 80) })),
+    positive: (o.positive || []).slice(0, 5).map(x => String(x).slice(0, 300)), incidents: rows.length
+  };
+  append_(SH.AISUM, { month: key, result: JSON.stringify(result), model: r.model, createdBy: user.displayName, createdAt: new Date() });
+  log_(user.username, 'AI_MONTHLY', key, r.model + ' in:' + (r.usage.input_tokens || 0) + ' out:' + (r.usage.output_tokens || 0));
+  return { cached: false, month: key, result: result, model: r.model, createdBy: user.displayName, createdAt: fmtDT_(new Date()) };
 }

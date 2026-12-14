@@ -393,6 +393,14 @@ table.cens td{padding:4px 6px}
 .svcard{border-left:4px solid var(--peri)}
 .qed{border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:10px}
 .qed .opt{display:flex;gap:8px;align-items:center;margin-top:6px}.qed .opt input[type=text]{flex:1}
+
+/* ===== รอบ 4: AI / เคสคล้าย / ตรวจข้อมูลส่วนบุคคล ===== */
+.aisug{border:1px solid #CFE6E4;background:linear-gradient(180deg,#F0F8F7,#fff);border-radius:12px;padding:12px 14px;margin-top:12px}
+.aisug ul{margin:6px 0 0;padding-left:20px}
+.phihit{background:var(--badbg);border-radius:6px;padding:1px 6px;font-family:ui-monospace,Consolas,monospace}
+.simi{border-top:1px solid var(--soft);padding:10px 0}.simi:first-child{border:0}
+.simi .sc{font-size:12px;color:var(--mut)}.simi a,.aith a{color:var(--peri);font-weight:600;text-decoration:none}
+.aith{border-left:3px solid var(--peri);padding:4px 0 4px 12px;margin:10px 0}
 </style>
 </head>
 <body>
@@ -450,6 +458,8 @@ table.cens td{padding:4px 6px}
       <textarea name="description" required placeholder="เล่าตามลำดับ: เกิดอะไร ที่ไหน เมื่อไร อย่างไร ผลที่เกิดกับผู้ป่วย/หน่วยงาน และสาเหตุที่คิดว่าเกี่ยวข้อง"></textarea>
       <div class="field"><label>การแก้ไขเบื้องต้นที่ทำไปแล้ว</label>
       <textarea name="immediateAction" placeholder="เช่น แจ้งแพทย์ แก้ไขคำสั่งยา เฝ้าระวังอาการ แจ้งญาติ"></textarea></div>
+      <button type="button" class="btn sm sec hidden" id="btnAiSug" style="margin-top:12px">🤖 ให้ AI ช่วยแนะนำประเภทและระดับ</button>
+      <div id="aiSugBox"></div>
     </div>
     <div class="card">
       <div class="secH"><span class="no">5</span><h2>ประเภทเหตุการณ์ <span class="hint">(เลือกได้หลายข้อ)</span></h2></div>
@@ -797,6 +807,7 @@ api('getBootstrap').then(function (b) {
   $('#pDept').innerHTML = opts(b.lists['แผนก'], '', 'ทุกแผนก');
   if (b.publicRegister === false) $('#nav button[data-p="list"]').classList.add('hidden');
   initPubSeg(b);
+  initAiSug();
   renderWho();
   applyQrPrefill();
   $('#fReport').addEventListener('reset', function () { setTimeout(applyQrPrefill, 0); });
@@ -1198,7 +1209,14 @@ function renderAna(a) {
       var f = function (k) { return '<td><input inputmode="numeric" data-m="' + m.m + '" data-k="' + k + '" value="' + (m[k] === null || m[k] === undefined ? '' : m[k]) + '"></td>'; };
       return '<tr><td>' + MONTHS[i] + '</td>' + f('patientDays') + f('admissions') + f('opdVisits') + f('erVisits') + '<td>' + m.count + '</td></tr>';
     }).join('') + '</table></div><div id="cenMsg"></div><button class="btn sm" id="btnCen" style="margin-top:12px">บันทึกข้อมูลฐาน</button></div>';
+  if (apiV() >= 5 && B.aiEnabled) {
+    var lm = new Date().getMonth(); if (+a.year !== new Date().getFullYear() + 543) lm = 12;
+    h += '<div class="card" style="margin-top:16px"><h2>🤖 สรุปประเด็นประจำเดือนโดย AI</h2><p class="sub">ส่งเฉพาะข้อมูลที่ลบ HN/ชื่อแล้ว • ผลเป็นร่างให้คณะกรรมการทบทวน • บันทึกไว้และแสดงในเอกสารประชุมประจำเดือน (หัวข้อ 12)</p>' +
+      '<div class="row"><select id="aiMon" style="width:160px">' + opts(MONTHS.map(function (n, k) { return { v: k + 1, t: n + ' ' + a.year }; }), Math.max(1, lm), false) + '</select>' +
+      '<button class="btn sm" id="btnAiSum" type="button">ดูสรุป</button><button class="btn sm ghost" id="btnAiSumNew" type="button">สร้างใหม่</button></div><div id="aiSumOut"></div></div>';
+  }
   $('#anOut').innerHTML = h;
+  if ($('#btnAiSum')) { $('#btnAiSum').onclick = function () { runAiSum(a.year, false); }; $('#btnAiSumNew').onclick = function () { runAiSum(a.year, true); }; }
   $('#anOut').onclick = function (e) { var t = e.target.closest('[data-openir]'); if (t) { e.preventDefault(); openIR(t.dataset.openir); } };
   $('#btnCen').onclick = function () {
     var rows = {}; $$('#anOut table.cens input').forEach(function (inp) { var m = inp.dataset.m; rows[m] = rows[m] || { m: +m }; rows[m][inp.dataset.k] = inp.value.trim(); });
@@ -1420,6 +1438,78 @@ function lessonForm(l) {
   };
 }
 
+/* ---------------- รอบ 4: ตรวจข้อมูลส่วนบุคคลก่อนส่ง / AI แนะนำ / สรุปประจำเดือน ---------------- */
+function phiScan(t) {
+  t = String(t || ''); var hits = [];
+  var add = function (re, kind) { var m; re.lastIndex = 0; while ((m = re.exec(t))) { if (hits.length < 8) hits.push({ kind: kind, text: m[0].trim() }); } };
+  add(/\b(?:HN|AN|VN)\s*[:.]?\s*\d{4,}/gi, 'HN/AN');
+  add(/\b\d{13}\b/g, 'เลขบัตรประชาชน');
+  add(/\b0\d{1,2}[-\s]?\d{3}[-\s]?\d{3,4}\b/g, 'เบอร์โทร');
+  add(/(?:นางสาว|น\.ส\.|นาง|นาย|ด\.ช\.|ด\.ญ\.|เด็กชาย|เด็กหญิง)\s*[ก-๙A-Za-z]{2,}/g, 'ชื่อบุคคล');
+  add(/(?:นพ\.|พญ\.|ภก\.|ภญ\.|พว\.)\s*[ก-๙A-Za-z]{2,}/g, 'ชื่อบุคลากร');
+  var seen = {}; return hits.filter(function (h) { var k = h.kind + h.text; if (seen[k]) return false; seen[k] = 1; return true; });
+}
+function phiWarn(hits) {
+  var f = $('#fReport');
+  var hn = hits.find(function (h) { return h.kind === 'HN/AN'; });
+  openModal('<div class="mhead"><h2>ตรวจพบข้อมูลที่ระบุตัวบุคคล</h2><button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div><div class="card">' +
+    '<p style="margin-top:0">รายงานนี้จะถูกอ่านโดยหลายคน และรายละเอียดแสดงในทะเบียนแบบปิดบัง — แนะนำ<b>ไม่ใส่ชื่อ-นามสกุล</b> และใส่ HN ในช่อง HN เท่านั้น</p>' +
+    '<ul>' + hits.map(function (h) { return '<li>' + esc(h.kind) + ': <span class="phihit">' + esc(h.text) + '</span></li>'; }).join('') + '</ul>' +
+    '<div class="row" style="margin-top:14px">' + (hn ? '<button class="btn" id="phiMove" type="button">ย้าย HN ไปช่อง HN ให้</button>' : '') +
+    '<button class="btn ' + (hn ? 'sec' : '') + '" id="phiEdit" type="button">กลับไปแก้ไข</button><button class="btn ghost" id="phiGo" type="button">ส่งต่อตามที่เขียน</button></div></div>');
+  $('#phiEdit').onclick = function () { closeModal(); f.description.focus(); };
+  $('#phiGo').onclick = function () { closeModal(); f.dataset.phiOk = '1'; $('#btnSubmit').click(); };
+  if ($('#phiMove')) $('#phiMove').onclick = function () {
+    var num = (/\d{4,}/.exec(hn.text) || [''])[0];
+    if (!f.hn.value) f.hn.value = num;
+    ['description', 'immediateAction'].forEach(function (k) { f[k].value = f[k].value.replace(/\b(?:HN|AN|VN)\s*[:.]?\s*\d{4,}/gi, 'ผู้ป่วย (HN ในช่องด้านบน)'); });
+    closeModal(); var left = phiScan(f.description.value + '\n' + f.immediateAction.value);
+    msg($('#repMsg'), left.length ? 'warn' : 'ok', left.length ? 'ย้าย HN แล้ว — ยังพบ: ' + left.map(function (h) { return esc(h.text); }).join(', ') + ' กรุณาแก้ไขก่อนส่ง' : 'ย้าย HN ไปช่อง HN แล้ว — ตรวจทานแล้วกดส่งรายงานอีกครั้ง');
+  };
+}
+function initAiSug() {
+  if (!(apiV() >= 5 && B.aiEnabled)) return;
+  $('#btnAiSug').classList.remove('hidden');
+  $('#btnAiSug').onclick = function () {
+    var f = $('#fReport'), b = this;
+    if (f.description.value.replace(/\s/g, '').length < 15) return msg($('#aiSugBox'), 'err', 'กรุณาเขียนรายละเอียดเหตุการณ์ก่อน (อย่างน้อย 1–2 ประโยค)');
+    b.disabled = true; msg($('#aiSugBox'), 'warn', 'AI กำลังอ่านรายละเอียด… (ระบบลบ HN/ชื่อก่อนส่ง)');
+    api('aiSuggestReport', { description: f.description.value, immediateAction: f.immediateAction.value, patientType: f.patientType.value, location: f.location.value }).then(function (sg) {
+      $('#aiSugBox').innerHTML = '<div class="aisug"><b>🤖 คำแนะนำจาก AI</b> <span class="hint">— ตรวจทานก่อนใช้ คุณเป็นผู้ตัดสินใจ</span><ul>' +
+        (sg.eventTypes.length ? '<li>ประเภทเหตุการณ์: <b>' + esc(sg.eventTypes.join(', ')) + '</b></li>' : '') +
+        (sg.riskCategory ? '<li>ประเภทความเสี่ยง: <b>' + esc(sg.riskCategory) + '</b></li>' : '') +
+        (sg.severity ? '<li>ระดับความรุนแรง: <b>' + esc(sevLabel(sg.severity)) + '</b></li>' : '') +
+        (sg.safetyGoal ? '<li>2P Safety Goals: <b>' + esc(sg.safetyGoal) + '</b></li>' : '') + '</ul>' +
+        (sg.reason ? '<div class="hint" style="margin:6px 0 0">เหตุผล: ' + esc(sg.reason) + '</div>' : '') +
+        (sg.needsMoreInfo ? '<div class="hint" style="margin:4px 0 0">💡 ควรเขียนเพิ่ม: ' + esc(sg.needsMoreInfo) + '</div>' : '') +
+        '<button class="btn sm" id="btnAiApply" type="button" style="margin-top:10px">ใช้คำแนะนำนี้</button></div>';
+      $('#btnAiApply').onclick = function () {
+        if (sg.riskCategory) { f.riskCategory.value = sg.riskCategory; renderSev(); }
+        if (sg.severity) { var c = $('#sevBox .sevc[data-c="' + sg.severity + '"]'); if (c) c.click(); }
+        $$('#cEvent .chip').forEach(function (c) { if (sg.eventTypes.indexOf(c.dataset.v) >= 0) c.classList.add('on'); });
+        if (sg.safetyGoal) f.safetyGoal.value = sg.safetyGoal;
+        msg($('#aiSugBox'), 'ok', 'ใส่ค่าที่แนะนำแล้ว — ตรวจทานในข้อ 5–6 อีกครั้งก่อนส่ง');
+      };
+    }).catch(function (e) { msg($('#aiSugBox'), 'err', esc(e.message)); }).then(function () { b.disabled = false; });
+  };
+}
+function runAiSum(year, force) {
+  var mon = +$('#aiMon').value;
+  if (force && !confirm('สร้างสรุปเดือนนี้ใหม่ด้วย AI? (ใช้เครดิต Claude 1 ครั้ง)')) return;
+  msg($('#aiSumOut'), 'warn', force ? 'AI กำลังสรุป… อาจใช้เวลา 30–60 วินาที' : 'กำลังโหลด…');
+  api('aiMonthlySummary', TOKEN, year, mon, !!force).then(function (r) {
+    var o = r.result, li = function (arr) { return arr && arr.length ? '<ul>' + arr.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<div class="hint">-</div>'; };
+    $('#aiSumOut').innerHTML = '<div class="hint" style="margin:10px 0">' + (r.cached ? 'สรุปที่บันทึกไว้' : 'สร้างใหม่') + ' โดย ' + esc(r.createdBy) + ' • ' + esc(r.createdAt) + ' • ' + esc(r.model) + ' • ' + o.incidents + ' รายงาน</div>' +
+      '<p>' + esc(o.summary) + '</p><h3 style="margin:14px 0 4px">ประเด็นสำคัญ</h3>' + (o.themes || []).map(function (t) {
+        return '<div class="aith"><b>' + esc(t.title) + '</b> <span class="badge">' + t.count + ' เรื่อง</span><div>' + esc(t.insight) + '</div>' +
+          (t.irNos.length ? '<div class="hint" style="margin:2px 0 0">' + t.irNos.map(function (n) { return '<a href="#" data-openir="' + esc(n) + '">' + esc(n) + '</a>'; }).join(', ') + '</div>' : '') + '</div>';
+      }).join('') +
+      '<h3 style="margin:14px 0 4px">ความเสี่ยงที่เริ่มเห็นแนวโน้ม</h3>' + li(o.emerging) +
+      '<h3 style="margin:14px 0 4px">ข้อเสนอเชิงระบบ</h3>' + (o.actions && o.actions.length ? '<ul>' + o.actions.map(function (a) { return '<li>' + esc(a.action) + ' <span class="badge b-info">' + esc(a.strength) + '</span> <span class="hint">' + esc(a.owner) + '</span></li>'; }).join('') + '</ul>' : '-') +
+      '<h3 style="margin:14px 0 4px">สิ่งที่ทำได้ดี</h3>' + li(o.positive);
+  }).catch(function (e) { msg($('#aiSumOut'), 'err', esc(e.message)); });
+}
+
 /* ---------------- report form ---------------- */
 $('#deptFilter').oninput = function () {
   var q = this.value.trim(); $$('#cDept .chip').forEach(function (c) { c.classList.toggle('hidden', q && c.dataset.v.indexOf(q) < 0); });
@@ -1447,6 +1537,7 @@ $('#sevBox').onclick = function (e) {
   else $('#sevWarn').innerHTML = '';
 };
 $('#fReport').onreset = function () { setTimeout(function () { $$('#cEvent .chip.on, #cDept .chip.on').forEach(function (c) { c.classList.remove('on'); }); renderSev(); var f = $('#fReport'); f.incidentDate.value = todayStr(); f.reporterName.disabled = false; }, 0); };
+['description', 'immediateAction'].forEach(function (k) { $('#fReport')[k].addEventListener('input', function () { $('#fReport').dataset.phiOk = ''; }); });
 $('#fReport').onsubmit = function (e) {
   e.preventDefault();
   var f = this, d = {};
@@ -1459,6 +1550,8 @@ $('#fReport').onsubmit = function (e) {
   if (!d.severity) return msg($('#repMsg'), 'err', 'กรุณาเลือกระดับความรุนแรง');
   if (!d.eventTypes.length) return msg($('#repMsg'), 'err', 'กรุณาเลือกประเภทเหตุการณ์อย่างน้อย 1 รายการ');
   if (!d.respDepts.length) return msg($('#repMsg'), 'err', 'กรุณาเลือกแผนกที่ต้องแก้ไขอย่างน้อย 1 แผนก');
+  if (f.dataset.phiOk !== '1') { var hits = phiScan(d.description + '\n' + d.immediateAction); if (hits.length) return phiWarn(hits); }
+  f.dataset.phiOk = '';
   $('#btnSubmit').disabled = true;
   api('submitIncident', d).then(function (r) {
     f.reset(); applyQrPrefill();
@@ -1702,6 +1795,9 @@ function renderIR() {
     (isRM && apiV() >= 4 && rca.rootCauses ? ' <button class="btn sm sec" id="btnLesson" style="margin-top:12px">📚 สร้างบทเรียนจากเรื่องนี้</button>' : '') +
     (rca.createdBy ? '<span class="hint"> บันทึกโดย ' + esc(rca.createdBy) + ' • ' + esc(rca.updatedAt) + (rca.aiAssisted ? ' • AI ช่วยร่าง: ' + esc(rca.aiAssisted) : '') + '</span>' : '') + '</div>';
 
+  // เคสคล้ายกัน
+  if (apiV() >= 5) h += '<div class="card"><div class="row"><h2 style="margin:0;flex:1">🔎 เคสคล้ายกันในอดีต</h2><button class="btn sm ghost" id="btnSim" type="button">ค้นหา</button></div>' +
+    '<div id="simOut" class="hint" style="margin:8px 0 0">ดูว่าเคยเกิดเหตุคล้ายกันหรือไม่ ใช้มาตรการอะไร และได้ผลแค่ไหน — ใช้ประกอบการทำ RCA/CAPA</div></div>';
   // Second victim
   if (apiV() >= 4 && (i.isSentinel || i.rcaRequired)) {
     var sc = {}; try { sc = JSON.parse(i.staffCare || '{}'); } catch (e) {}
@@ -1719,6 +1815,18 @@ function renderIR() {
   if ($('#btnAi')) $('#btnAi').onclick = function () { runAi(i); };
 
   $('#rcCats').onclick = function (e) { var c = e.target.closest('.chip'); if (c) c.classList.toggle('on'); };
+  if ($('#btnSim')) $('#btnSim').onclick = function () {
+    var b = this; b.disabled = true; $('#simOut').textContent = 'กำลังค้นหา…';
+    api('similarCases', TOKEN, i.irNo).then(function (rows) {
+      $('#simOut').className = ''; $('#simOut').innerHTML = rows.length ? rows.map(function (x) {
+        return '<div class="simi"><div class="row" style="gap:8px">' + sevDot(x.severity) + (x.canOpen ? '<a href="#" data-openir="' + esc(x.irNo) + '"><b>' + esc(x.irNo) + '</b></a>' : '<b>' + esc(x.irNo) + '</b>') +
+          '<span class="hint" style="margin:0">' + esc(x.incidentDate) + ' • ' + esc(x.riskCategory) + ' • ' + esc(x.respDepts || '') + '</span><span class="sc right">คล้าย ' + x.score + '%</span></div>' +
+          '<div style="margin:4px 0">' + esc(x.summary) + '</div>' + (x.rootCause ? '<div class="hint" style="margin:0"><b>สาเหตุราก:</b> ' + esc(x.rootCause) + '</div>' : '') +
+          (x.actions.length ? '<ul class="alist">' + x.actions.map(function (a) { return '<li><span class="aic">' + (a.status === 'เสร็จสิ้น' ? '✅' : '⏳') + '</span><div>' + esc(a.action) + '<small>' + esc(a.strength) + ' • ' + esc(a.status) + (a.effectiveness ? ' • ' + esc(a.effectiveness) : '') + '</small></div></li>'; }).join('') + '</ul>' : '') + '</div>';
+      }).join('') : '<div class="hint">ไม่พบเหตุการณ์ที่คล้ายกันชัดเจน</div>';
+    }).catch(function (e) { $('#simOut').textContent = e.message; }).then(function () { b.disabled = false; });
+  };
+  if ($('#simOut')) $('#simOut').onclick = function (e) { var t = e.target.closest('[data-openir]'); if (t) { e.preventDefault(); openIR(t.dataset.openir); } };
   if ($('#btnSc')) $('#btnSc').onclick = function () {
     var v = { done: $$('.scx').filter(function (x) { return x.checked; }).map(function (x) { return x.value; }), note: $('#scNote').value };
     api('updateIncident', TOKEN, i.irNo, { staffCare: v }).then(function (r) { CUR.incident.staffCare = r.staffCare; msg($('#scMsg'), 'ok', 'บันทึกแล้ว'); }).catch(function (e) { msg($('#scMsg'), 'err', esc(e.message)); });
