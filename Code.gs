@@ -17,7 +17,7 @@
  * ========================================================================= */
 const APP_NAME = 'ระบบบริหารความเสี่ยงและความปลอดภัย (HA)';
 const TZ = 'Asia/Bangkok';
-const API_VERSION = 2;  // เพิ่มทุกครั้งที่มีฟีเจอร์ใหม่ฝั่งเซิร์ฟเวอร์ — หน้าเว็บเปิดฟีเจอร์ตามเลขนี้
+const API_VERSION = 3;  // เพิ่มทุกครั้งที่มีฟีเจอร์ใหม่ฝั่งเซิร์ฟเวอร์ — หน้าเว็บเปิดฟีเจอร์ตามเลขนี้
 
 const SH = {
   INC: 'Incidents',        // ทะเบียนอุบัติการณ์ (IR)
@@ -30,7 +30,8 @@ const SH = {
   KPI: 'KPI',              // ตัวชี้วัด (สร้างอัตโนมัติ)
   MONTHLY: 'Monthly',      // สรุปรายเดือน (สร้างอัตโนมัติ)
   LOG: 'AuditLog',         // บันทึกการแก้ไข
-  PUSH: 'PushTokens'       // อุปกรณ์ที่เปิดรับแจ้งเตือน (Web Push)
+  PUSH: 'PushTokens',      // อุปกรณ์ที่เปิดรับแจ้งเตือน (Web Push)
+  CENSUS: 'Census'         // ข้อมูลฐาน: วันนอน/ผู้ป่วยนอก รายเดือน (ตัวหารของอัตรา)
 };
 
 /** [key, หัวคอลัมน์ภาษาไทย] — ห้ามสลับลำดับคอลัมน์ในชีต */
@@ -65,7 +66,8 @@ const SCHEMA = {
     ['cause', 'สาเหตุ/ปัจจัยเสี่ยง'], ['likelihood', 'โอกาสเกิด (1-5)'], ['impact', 'ผลกระทบ (1-5)'],
     ['score', 'คะแนน (L×I)'], ['level', 'ระดับความเสี่ยง'], ['controls', 'มาตรการควบคุมที่มีอยู่'],
     ['prevention', 'มาตรการป้องกันเพิ่มเติม'], ['owner', 'ผู้รับผิดชอบ'], ['reviewDate', 'วันทบทวนถัดไป'],
-    ['status', 'สถานะ'], ['createdAt', 'วันที่สร้าง'], ['updatedAt', 'แก้ไขล่าสุด']
+    ['status', 'สถานะ'], ['createdAt', 'วันที่สร้าง'], ['updatedAt', 'แก้ไขล่าสุด'],
+    ['eventTypes', 'ประเภทเหตุการณ์ที่เกี่ยวข้อง']
   ],
   Users: [
     ['username', 'ชื่อผู้ใช้'], ['passwordHash', 'รหัสผ่าน (hash)'], ['displayName', 'ชื่อที่แสดง'],
@@ -78,6 +80,10 @@ const SCHEMA = {
   PushTokens: [
     ['token', 'FCM Token'], ['username', 'ชื่อผู้ใช้'], ['device', 'อุปกรณ์'], ['createdAt', 'วันที่ลงทะเบียน'],
     ['lastSeen', 'ใช้งานล่าสุด'], ['active', 'ใช้งาน (TRUE/FALSE)'], ['lastError', 'ข้อผิดพลาดล่าสุด']
+  ],
+  Census: [
+    ['month', 'เดือน (yyyy-MM ค.ศ.)'], ['patientDays', 'วันนอนผู้ป่วยใน'], ['admissions', 'รับใหม่ (admit)'],
+    ['opdVisits', 'ผู้ป่วยนอก (ครั้ง)'], ['erVisits', 'ผู้ป่วยฉุกเฉิน (ครั้ง)'], ['updatedBy', 'บันทึกโดย'], ['updatedAt', 'แก้ไขล่าสุด']
   ]
 };
 
@@ -161,7 +167,10 @@ const DEFAULT_SETTINGS = [
   ['PUSH_DIGEST', 'TRUE', 'แจ้งเตือนสรุปงานค้างทุกเช้า พร้อมอีเมลสรุปรายวัน (TRUE/FALSE)'],
   ['RCA_REMIND_DAYS', '7,20,28', 'เตือนทำ RCA เมื่อผ่านไปกี่วันนับจากรายงาน (คั่นด้วย ,) — เกินกำหนดแล้วเตือนทุก 7 วัน'],
   ['CHAIR_EMAILS', '', 'อีเมลประธาน/เลขาคณะกรรมการ รับสรุปประจำสัปดาห์ทุกวันจันทร์ (คั่นด้วย ,)'],
-  ['WEEKLY_SUMMARY', 'TRUE', 'ส่งสรุปประจำสัปดาห์ทุกวันจันทร์ 07:00 น. (TRUE/FALSE)']
+  ['WEEKLY_SUMMARY', 'TRUE', 'ส่งสรุปประจำสัปดาห์ทุกวันจันทร์ 07:00 น. (TRUE/FALSE)'],
+  ['REPEAT_N', '3', 'สัญญาณเหตุการณ์ซ้ำ: เหตุการณ์ประเภทเดียวกันในแผนกเดียวกันกี่ครั้ง'],
+  ['REPEAT_DAYS', '30', 'สัญญาณเหตุการณ์ซ้ำ: ภายในกี่วัน'],
+  ['EFFECT_REVIEW_DAYS', '60', 'เตือนประเมินประสิทธิผล CAPA หลังทำเสร็จกี่วัน']
 ];
 
 /* =========================================================================
@@ -187,7 +196,7 @@ function apiFunctions_() {
     saveRCA: saveRCA, saveAction: saveAction, getActions: getActions, getRegister: getRegister, saveRisk: saveRisk,
     aiAnalyzeRCA: aiAnalyzeRCA, getReport: getReport, exportReportSheet: exportReportSheet,
     pushSubscribe: pushSubscribe, pushUnsubscribe: pushUnsubscribe, pushTest: pushTest, pushBroadcast: pushBroadcast,
-    getUsers: getUsers, saveUser: saveUser
+    getUsers: getUsers, saveUser: saveUser, getAnalytics: getAnalytics, saveCensus: saveCensus
   };
 }
 
@@ -403,6 +412,7 @@ function submitIncident(f) {
   }
   // ส่ง Web Push หลังปลดล็อก เพื่อไม่ให้ผู้รายงานคนถัดไปต้องรอ
   try { pushNewIncident_(saved, s); } catch (e) { log_('system', 'PUSH_ERROR', saved.irNo, e.message); }
+  try { repeatSignalOnSubmit_(saved, s); } catch (e) { log_('system', 'REPEAT_ERROR', saved.irNo, e.message); }
   return out;
 }
 
@@ -666,8 +676,10 @@ function getActions(token, filter) {
   let rows = readAll_(SH.CAPA);
   if (user.role === 'DEPT') rows = rows.filter(a => inDepts_(user, a.ownerDept));
   if (filter.open) rows = rows.filter(a => a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก');
+  const evalDays = Number(settings_().EFFECT_REVIEW_DAYS) || 60;
   return rows.map(a => Object.assign(ser_(a), {
-    overdue: a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก' && a.dueDate instanceof Date && a.dueDate < today
+    overdue: a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก' && a.dueDate instanceof Date && a.dueDate < today,
+    needEval: needEval_(a, today, evalDays)
   })).reverse();
 }
 
@@ -675,12 +687,19 @@ function getActions(token, filter) {
 function getRegister(token) {
   const user = auth_(token);
   const inc = readAll_(SH.INC);
+  const yearAgo = new Date(startOfDay_(new Date()).getTime() - 365 * 86400000);
   return readAll_(SH.REG)
     .filter(r => user.role !== 'DEPT' || inDepts_(user, r.dept))
     .map(r => {
       const o = ser_(r);
-      o.linkedIr = inc.filter(i => String(i.riskCategory) === String(r.category) &&
-        (i.reportDept === r.dept || splitList_(i.respDepts).indexOf(r.dept) >= 0)).length;
+      // นับ IR ที่ตรงกับความเสี่ยงนี้: แผนกเดียวกัน + ประเภทเหตุการณ์ที่ระบุไว้ (ถ้าไม่ระบุ ใช้ประเภทความเสี่ยงแทน)
+      const ets = splitList_(r.eventTypes);
+      const linked = inc.filter(i => (i.reportDept === r.dept || splitList_(i.respDepts).indexOf(r.dept) >= 0) &&
+        (ets.length ? splitList_(i.eventTypes).some(t => ets.indexOf(t) >= 0) : String(i.riskCategory) === String(r.category)));
+      o.linkBy = ets.length ? 'eventTypes' : 'category';
+      o.linkedIr = linked.length;
+      o.ir12 = linked.filter(i => i.incidentDate instanceof Date && i.incidentDate >= yearAgo).length;
+      o.suggestL = likelihoodFromCount_(o.ir12);
       return o;
     });
 }
@@ -703,6 +722,7 @@ function saveRisk(token, d) {
     }
     ['dept', 'riskName', 'category', 'cause', 'controls', 'prevention', 'owner', 'status']
       .forEach(k => { if (d[k] !== undefined) rec[k] = clean_(d[k]); });
+    if (d.eventTypes !== undefined) rec.eventTypes = joinList_(d.eventTypes);
     rec.likelihood = L; rec.impact = I; rec.score = L * I; rec.level = riskLevel_(L * I);
     rec.reviewDate = parseDate_(d.reviewDate) || '';
     rec.status = rec.status || 'ใช้งาน';
@@ -907,11 +927,14 @@ function dailyDigest_() {
   const pendingNew = inc.filter(r => r.status === 'ใหม่');
   const rcaPending = inc.filter(r => r.rcaRequired === 'ใช่' && !rcaSet[normIr_(r.irNo)] && r.status !== 'ปิดเรื่อง');
   const overdue = inc.filter(r => r.status !== 'ปิดเรื่อง' && r.dueDate instanceof Date && r.dueDate < today && r.source !== 'Legacy');
-  const capaOver = readAll_(SH.CAPA).filter(a => a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก' && a.dueDate instanceof Date && a.dueDate < today);
+  const capaAll = readAll_(SH.CAPA);
+  const capaOver = capaAll.filter(a => a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก' && a.dueDate instanceof Date && a.dueDate < today);
+  const evalDays = Number(s.EFFECT_REVIEW_DAYS) || 60;
+  const capaEval = capaAll.filter(a => needEval_(a, today, evalDays));
   try { rcaReminders_(s, rcaPending, today); } catch (e) { log_('system', 'RCA_REMIND_ERROR', '', e.message); }
   try { if (Utilities.formatDate(today, TZ, 'u') === '1') weeklySummary_(s, inc, rcaSet, today); } catch (e) { log_('system', 'WEEKLY_ERROR', '', e.message); }
-  if (!pendingNew.length && !rcaPending.length && !overdue.length && !capaOver.length) return;
-  try { pushDigest_(s, pendingNew, rcaPending, overdue, capaOver); } catch (e) { log_('system', 'PUSH_ERROR', 'digest', e.message); }
+  if (!pendingNew.length && !rcaPending.length && !overdue.length && !capaOver.length && !capaEval.length) return;
+  try { pushDigest_(s, pendingNew, rcaPending, overdue, capaOver, capaEval); } catch (e) { log_('system', 'PUSH_ERROR', 'digest', e.message); }
   const to = recipients_(s, []);
   if (!to.length) return;
   const line = r => '  - ' + r.irNo + ' | ' + r.riskCategory + ' | ระดับ ' + r.severity + ' | ' + (r.respDepts || '');
@@ -921,6 +944,8 @@ function dailyDigest_() {
     .concat(['', 'IR เกินกำหนดแก้ไข: ' + overdue.length]).concat(overdue.slice(0, 30).map(line))
     .concat(['', 'มาตรการ (CAPA) เกินกำหนด: ' + capaOver.length])
     .concat(capaOver.slice(0, 30).map(a => '  - ' + a.actionId + ' | ' + a.ownerDept + ' | ' + a.action.slice(0, 60) + ' | กำหนด ' + fmtD_(a.dueDate)))
+    .concat(['', 'CAPA ที่ทำเสร็จเกิน ' + evalDays + ' วัน แต่ยังไม่ประเมินประสิทธิผล: ' + capaEval.length])
+    .concat(capaEval.slice(0, 30).map(a => '  - ' + a.actionId + ' | ' + a.ownerDept + ' | ' + String(a.action).slice(0, 60) + ' | เสร็จ ' + fmtD_(a.completedAt)))
     .concat(['', webUrl_() || '']).join('\n');
   MailApp.sendEmail({ to: to.join(','), subject: '[สรุปความเสี่ยงรายวัน] ' + fmtD_(today), body: body });
 }
@@ -1072,7 +1097,7 @@ function readAll_(name) {
     .map((r, i) => { const o = { _row: i + 2 }; keys.forEach((k, j) => o[k] = r[j]); return o; })
     .filter(o => o[keys[0]] !== '' && o[keys[0]] !== null);
 }
-const TEXT_KEYS = ['hn', 'incidentTime', 'severity', 'irNo'];
+const TEXT_KEYS = ['hn', 'incidentTime', 'severity', 'irNo', 'month'];
 function toRow_(name, obj) {
   return SCHEMA[name].map(c => {
     let v = obj[c[0]];
@@ -1945,7 +1970,8 @@ function pushStatusChange_(r, oldStatus, actor, s) {
 }
 
 /** สรุปงานค้างทุกเช้า — ทีม RM เห็นทั้ง รพ. หัวหน้าแผนกเห็นเฉพาะแผนกตน */
-function pushDigest_(s, pendingNew, rcaPending, overdue, capaOver) {
+function pushDigest_(s, pendingNew, rcaPending, overdue, capaOver, capaEval) {
+  capaEval = capaEval || [];
   if (!pushOn_(s, 'PUSH_DIGEST')) return;
   const targets = pushTargets_(u => isRmRole_(u) || u.role === 'DEPT');
   const byUser = {};
@@ -1956,13 +1982,15 @@ function pushDigest_(s, pendingNew, rcaPending, overdue, capaOver) {
     const u = byUser[k].u;
     const f = isRmRole_(u) ? (() => true) : inDept(u);
     const n = [pendingNew.filter(f).length, rcaPending.filter(f).length, overdue.filter(f).length,
-      capaOver.filter(a => isRmRole_(u) || inDepts_(u, a.ownerDept)).length];
+      capaOver.filter(a => isRmRole_(u) || inDepts_(u, a.ownerDept)).length,
+      capaEval.filter(a => isRmRole_(u) || inDepts_(u, a.ownerDept)).length];
     if (!n.some(x => x > 0)) return;
     const parts = [];
     if (n[0]) parts.push('IR ใหม่ยังไม่รับเรื่อง ' + n[0]);
     if (n[1]) parts.push('RCA ค้าง ' + n[1]);
     if (n[2]) parts.push('IR เกินกำหนด ' + n[2]);
     if (n[3]) parts.push('CAPA เกินกำหนด ' + n[3]);
+    if (n[4]) parts.push('CAPA รอประเมินผล ' + n[4]);
     const r = sendPush_(byUser[k].list, {
       title: '☀️ งานความเสี่ยงวันนี้' + (isRmRole_(u) ? '' : ' • ' + u.dept), body: parts.join(' • '), tag: 'digest'
     }, s);
@@ -2200,4 +2228,178 @@ function weeklySummary_(s, inc, rcaSet, today) {
   } catch (e) { log_('system', 'PUSH_ERROR', 'weekly', e.message); }
   log_('system', 'WEEKLY_SUMMARY', '', Object.keys(to).length + ' อีเมล');
   return lines;
+}
+
+/* =========================================================================
+ * 18) วิเคราะห์เชิงลึก (ทีม RM/ADMIN)
+ *     - อัตราต่อ 1,000 วันนอน / 1,000 ครั้งผู้ป่วยนอก (ตัวหารจากชีต Census)
+ *     - กราฟควบคุม SPC: u-chart เมื่อมีวันนอน ≥ 6 เดือนและเกือบครบช่วง ไม่เช่นนั้นใช้ c-chart (นับจำนวน) ย้อนหลังสูงสุด 24 เดือน
+ *     - สัญญาณเหตุการณ์ซ้ำ: ประเภทเหตุการณ์เดียวกัน แผนกเดียวกัน ≥ REPEAT_N ครั้งใน REPEAT_DAYS วัน
+ *     - แผนที่ความร้อน แผนก × ประเภทความเสี่ยง
+ * ========================================================================= */
+function likelihoodFromCount_(n) { return n >= 52 ? 5 : n >= 7 ? 4 : n >= 3 ? 3 : n >= 1 ? 2 : 1; }
+function needEval_(a, today, days) {
+  const eff = String(a.effectiveness || '').trim();
+  return a.status === 'เสร็จสิ้น' && (!eff || eff === 'รอประเมิน') && a.completedAt instanceof Date &&
+    (today - startOfDay_(a.completedAt)) / 86400000 >= days;
+}
+function monthKey_(d) { return Utilities.formatDate(d, TZ, 'yyyy-MM'); }
+function incDate_(r) { return r.incidentDate instanceof Date ? r.incidentDate : r.createdAt instanceof Date ? r.createdAt : null; }
+function isMed_(r) { return splitList_(r.eventTypes).some(t => /^3\.[1-5]/.test(t)); }
+function isOpd_(r) { return /OPD|ER|ผู้ป่วยนอก|ฉุกเฉิน/i.test(String(r.patientType || '')); }
+function r2_(x) { return Math.round(x * 100) / 100; }
+function censusMap_() {
+  const m = {};
+  readAll_(SH.CENSUS).forEach(c => { const k = c.month instanceof Date ? monthKey_(c.month) : String(c.month).trim(); if (/^\d{4}-\d\d$/.test(k)) m[k] = c; });
+  return m;
+}
+
+function getAnalytics(token, yearBE) {
+  auth_(token, ['ADMIN', 'RM']);
+  const s = settings_();
+  const all = readAll_(SH.INC);
+  const years = yearsAvailable_(all);
+  const year = Number(yearBE) || years[years.length - 1];
+  const gy = year - 543;
+  const census = censusMap_();
+  const byMonth = {};
+  all.forEach(r => { const d = incDate_(r); if (d) (byMonth[monthKey_(d)] = byMonth[monthKey_(d)] || []).push(r); });
+  const num = v => { const n = Number(v); return isFinite(n) && n > 0 ? n : 0; };
+
+  // อัตรารายเดือนของปีที่เลือก
+  const months = [];
+  for (let m = 1; m <= 12; m++) {
+    const key = gy + '-' + ('0' + m).slice(-2), rows = byMonth[key] || [], c = census[key] || {};
+    const pd = num(c.patientDays), opd = num(c.opdVisits) + num(c.erVisits);
+    const clin = rows.filter(r => r.riskGroup === 'คลินิก').length, med = rows.filter(isMed_).length, op = rows.filter(isOpd_).length;
+    months.push({ key: key, m: m, count: rows.length, clinical: clin, med: med, opdCount: op,
+      patientDays: pd || null, admissions: num(c.admissions) || null, opdVisits: num(c.opdVisits) || null, erVisits: num(c.erVisits) || null,
+      rate: pd ? r2_(rows.length * 1000 / pd) : null, clinRate: pd ? r2_(clin * 1000 / pd) : null,
+      medRate: pd ? r2_(med * 1000 / pd) : null, opdRate: opd ? r2_(op * 1000 / opd) : null });
+  }
+
+  // SPC ย้อนหลัง 24 เดือน สิ้นสุดเดือนที่ครบเดือนล่าสุด (ไม่รวมเดือนปัจจุบันที่ยังไม่จบ) หรือ ธ.ค. ของปีที่เลือก
+  const now = new Date();
+  let end = new Date(gy, 11, 1);
+  const lastFull = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  if (end > lastFull) end = lastFull;
+  const pts = [];
+  for (let i = 23; i >= 0; i--) {
+    const d = new Date(end.getFullYear(), end.getMonth() - i, 1), key = monthKey_(new Date(d.getTime() + 12 * 3600000));
+    pts.push({ key: key, label: MONTHS_TH_S[d.getMonth()] + ' ' + String(d.getFullYear() + 543).slice(-2), n: (byMonth[key] || []).length, pd: num((census[key] || {}).patientDays) });
+  }
+  // ตัดเดือนต้นช่วงที่ยังไม่มีข้อมูลเลย (ก่อนเริ่มใช้ระบบ)
+  while (pts.length > 6 && pts[0].n === 0) pts.shift();
+  const withPd = pts.filter(p => p.pd > 0);
+  const useU = withPd.length >= 6 && withPd.length >= pts.length * 0.75;  // มีวันนอนเกือบครบทุกเดือน → u-chart
+  const base = useU ? withPd : pts;
+  let spc;
+  if (useU) {
+    const sumN = base.reduce((a, p) => a + p.n, 0), sumA = base.reduce((a, p) => a + p.pd / 1000, 0), ub = sumN / sumA;
+    spc = { type: 'u', unit: 'ต่อ 1,000 วันนอน', center: r2_(ub), points: base.map(p => {
+      const a = p.pd / 1000, sd = Math.sqrt(ub / a);
+      return { key: p.key, label: p.label, value: r2_(p.n / a), n: p.n, ucl: r2_(ub + 3 * sd), lcl: r2_(Math.max(0, ub - 3 * sd)) };
+    }) };
+  } else {
+    const cb = base.reduce((a, p) => a + p.n, 0) / (base.length || 1), sd = Math.sqrt(cb);
+    spc = { type: 'c', unit: 'จำนวนรายงาน/เดือน', center: r2_(cb), points: base.map(p => ({ key: p.key, label: p.label, value: p.n, n: p.n, ucl: r2_(cb + 3 * sd), lcl: r2_(Math.max(0, cb - 3 * sd)) })) };
+  }
+  spcRules_(spc);
+
+  // แผนที่ความร้อน แผนก × ประเภทความเสี่ยง (ปีที่เลือก)
+  const yr = all.filter(r => yearOf_(r) === year);
+  const dc = {}, cats = {};
+  yr.forEach(r => { const c = r.riskCategory || 'ไม่ระบุ'; cats[c] = 1; splitList_(r.respDepts || r.reportDept).forEach(d => { dc[d] = dc[d] || {}; inc_(dc[d], c); inc_(dc[d], '__t'); }); });
+  const deptList = Object.keys(dc).sort((a, b) => dc[b].__t - dc[a].__t).slice(0, 15);
+  const catList = Object.keys(cats).sort();
+  const heat = { depts: deptList, cats: catList, cells: deptList.map(d => catList.map(c => dc[d][c] || 0)), totals: deptList.map(d => dc[d].__t) };
+
+  spc.through = pts.length ? pts[pts.length - 1].label : '';
+  return { year: year, years: years, months: months, spc: spc, heat: heat, signals: repeatSignals_(all, s, new Date()),
+    censusMonths: months.filter(m => m.patientDays).length };
+}
+
+/** กฎ special cause: นอกเส้นควบคุม / 8 จุดติดกันด้านเดียวของเส้นกลาง / 6 จุดขึ้นหรือลงต่อเนื่อง */
+function spcRules_(spc) {
+  const p = spc.points, c = spc.center;
+  p.forEach(x => { x.flags = []; if (x.value > x.ucl) x.flags.push('สูงกว่าเส้นควบคุมบน'); if (x.lcl > 0 && x.value < x.lcl) x.flags.push('ต่ำกว่าเส้นควบคุมล่าง'); });
+  for (let i = 7; i < p.length; i++) {
+    const w = p.slice(i - 7, i + 1);
+    if (w.every(x => x.value > c) || w.every(x => x.value < c)) w.forEach(x => { if (x.flags.indexOf('8 จุดติดกันด้านเดียว') < 0) x.flags.push('8 จุดติดกันด้านเดียว'); });
+  }
+  for (let i = 5; i < p.length; i++) {
+    const w = p.slice(i - 5, i + 1);
+    let up = true, dn = true;
+    for (let j = 1; j < w.length; j++) { if (!(w[j].value > w[j - 1].value)) up = false; if (!(w[j].value < w[j - 1].value)) dn = false; }
+    if (up || dn) w.forEach(x => { const t = up ? '6 จุดเพิ่มขึ้นต่อเนื่อง' : '6 จุดลดลงต่อเนื่อง'; if (x.flags.indexOf(t) < 0) x.flags.push(t); });
+  }
+  spc.signals = p.filter(x => x.flags.length).map(x => ({ label: x.label, value: x.value, flags: x.flags }));
+  return spc;
+}
+
+/** กลุ่ม (แผนก × ประเภทเหตุการณ์) ที่เกิด ≥ N ครั้งในช่วง REPEAT_DAYS วันล่าสุด */
+function repeatSignals_(all, s, asOf) {
+  const n = Number(s.REPEAT_N) || 3, days = Number(s.REPEAT_DAYS) || 30;
+  const from = new Date(startOfDay_(asOf).getTime() - (days - 1) * 86400000);
+  const g = {};
+  all.forEach(r => {
+    const d = incDate_(r); if (!d || d < from || d > asOf) return;
+    const depts = splitList_(r.respDepts).length ? splitList_(r.respDepts) : [r.reportDept];
+    depts.forEach(dp => splitList_(r.eventTypes).forEach(t => { const k = dp + '|' + t; (g[k] = g[k] || []).push(r); }));
+  });
+  return Object.keys(g).filter(k => g[k].length >= n).map(k => {
+    const rows = g[k].sort((a, b) => incDate_(a) - incDate_(b));
+    return { dept: k.split('|')[0], eventType: k.split('|')[1], count: rows.length, days: days,
+      irNos: rows.map(r => r.irNo), first: fmtD_(incDate_(rows[0])), last: fmtD_(incDate_(rows[rows.length - 1])),
+      severe: rows.filter(r => r.rcaRequired === 'ใช่').length };
+  }).sort((a, b) => b.count - a.count);
+}
+
+/** แจ้งเมื่อรายงานใหม่ทำให้กลุ่มใดครบ N, 2N, 3N ... ครั้ง (ไม่แจ้งซ้ำทุกฉบับ) */
+function repeatSignalOnSubmit_(rec, s) {
+  if (!rec) return [];
+  const n = Number(s.REPEAT_N) || 3;
+  const hits = repeatSignals_(readAll_(SH.INC), s, new Date())
+    .filter(g => g.irNos.indexOf(rec.irNo) >= 0 && g.count % n === 0);
+  hits.forEach(g => {
+    const title = '🔁 เหตุการณ์ซ้ำ: ' + g.dept;
+    const body = g.eventType + ' เกิด ' + g.count + ' ครั้งใน ' + g.days + ' วัน (' + g.irNos.slice(-6).join(', ') + ')\nควรทบทวนเชิงระบบ/ทำ RCA และปรับทะเบียนความเสี่ยง';
+    try { if (pushOn_(s, 'PUSH_NEW_IR')) sendPush_(pushTargets_(u => isRmRole_(u) || (u.role === 'DEPT' && inDepts_(u, g.dept))), { title: title, body: body, irNo: rec.irNo, urgent: true, tag: 'repeat-' + g.dept }, s); }
+    catch (e) { log_('system', 'PUSH_ERROR', rec.irNo, e.message); }
+    const to = recipients_(s, [g.dept]);
+    if (to.length) MailApp.sendEmail({ to: to.join(','), subject: '[สัญญาณเหตุการณ์ซ้ำ] ' + g.dept + ' — ' + g.eventType, body: s.HOSPITAL_NAME + '\n\n' + body + '\n\n' + (s.PUSH_SITE_URL || webUrl_() || '') });
+    log_('system', 'REPEAT_SIGNAL', rec.irNo, g.dept + ' | ' + g.eventType + ' | ' + g.count);
+  });
+  return hits;
+}
+
+/** บันทึกข้อมูลฐานรายเดือน (วันนอน/ผู้ป่วยนอก) ของปีที่เลือก */
+function saveCensus(token, yearBE, rows) {
+  const user = auth_(token, ['ADMIN', 'RM']);
+  const gy = Number(yearBE) - 543;
+  if (!(gy > 2000 && gy < 2200)) throw new Error('ปีไม่ถูกต้อง');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const cur = readAll_(SH.CENSUS);
+    let n = 0;
+    (rows || []).forEach(x => {
+      const m = Number(x.m); if (!(m >= 1 && m <= 12)) return;
+      const key = gy + '-' + ('0' + m).slice(-2);
+      const vals = {};
+      ['patientDays', 'admissions', 'opdVisits', 'erVisits'].forEach(k => {
+        const v = x[k]; if (v === '' || v === null || v === undefined) { vals[k] = ''; return; }
+        const num = Number(String(v).replace(/,/g, ''));
+        if (!isFinite(num) || num < 0 || num > 10000000) throw new Error('ตัวเลขเดือน ' + m + ' ไม่ถูกต้อง: ' + v);
+        vals[k] = Math.round(num);
+      });
+      const ex = cur.find(c => (c.month instanceof Date ? monthKey_(c.month) : String(c.month).trim()) === key);
+      const empty = ['patientDays', 'admissions', 'opdVisits', 'erVisits'].every(k => vals[k] === '');
+      if (!ex && empty) return;
+      const rec = Object.assign({ month: key }, vals, { updatedBy: user.displayName, updatedAt: new Date() });
+      if (ex) writeRow_(SH.CENSUS, ex._row, rec); else append_(SH.CENSUS, rec);
+      n++;
+    });
+    log_(user.username, 'SAVE_CENSUS', String(yearBE), n + ' เดือน');
+  } finally { lock.releaseLock(); }
+  return getAnalytics(token, yearBE);
 }

@@ -368,6 +368,22 @@ tr.off td{opacity:.5}
   .qrsheet.n1 .qrcard img.ql{width:120px}.qrsheet.n1 .qrtitle{font-size:30px}.qrsheet.n1 .qrdept{font-size:40px}.qrsheet.n1 .qrloc{font-size:26px}.qrsheet.n1 .qrfoot{font-size:18px}
   .qrsheet.n1 .qrcard svg{width:150mm;height:150mm}
 }
+
+/* ===== รอบ 2: วิเคราะห์ ===== */
+.anagrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px;margin-top:14px}
+.anagrid .card{margin:0}
+.lsvg{width:100%;height:auto;display:block;font-family:'Sarabun',sans-serif}
+.lsvg text{font-size:11px;fill:#5B6B70}
+.lleg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--ink2);margin:4px 0 6px}.lleg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.lleg i.dash{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)!important;height:2px}
+.spcsig{margin:8px 0 0;padding-left:18px;font-size:14px}.spcsig li{margin-bottom:3px}
+table.heat{border-collapse:separate;border-spacing:3px;font-size:13px;width:100%}
+table.heat th{font-weight:600;color:var(--ink2);text-align:left;padding:4px 6px;white-space:nowrap}
+table.heat th.v{writing-mode:vertical-rl;transform:rotate(180deg);height:150px;text-align:left;vertical-align:bottom;padding:4px 2px}
+table.heat td{text-align:center;border-radius:6px;padding:6px 4px;min-width:34px;font-weight:600}
+table.cens input{width:100%;min-width:90px;padding:6px 8px;text-align:right}
+table.cens td{padding:4px 6px}
+.sugL{font-size:13px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -522,6 +538,7 @@ tr.off td{opacity:.5}
         <button data-m="reg">ทะเบียนความเสี่ยง</button>
         <button data-m="users" class="adm hidden">ผู้ใช้</button>
         <button data-m="qr" class="rmonly hidden">QR Code</button>
+        <button data-m="ana" class="rmonly v3 hidden">วิเคราะห์</button>
       </div>
       <div id="m-ir">
         <div class="row">
@@ -552,6 +569,11 @@ tr.off td{opacity:.5}
         <div class="row"><div class="hint" style="flex:1;margin:0">เพิ่ม/แก้ไขผู้ใช้ กำหนดบทบาทและแผนก (เลือกได้หลายแผนก) — แก้แล้วผู้ใช้คนนั้นต้องเข้าสู่ระบบใหม่</div><button class="btn sm right" id="btnUserNew">+ เพิ่มผู้ใช้</button></div>
         <div class="ic-in" style="margin-top:12px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="uQ" placeholder="ค้นหาชื่อ / แผนก / อีเมล"></div>
         <div class="tbl" style="margin-top:12px"><table id="userTbl"></table></div>
+      </div>
+      <div id="m-ana" class="hidden">
+        <div class="row"><div class="hint" style="flex:1;margin:0">อัตราต่อ 1,000 วันนอน • กราฟควบคุม (SPC) • สัญญาณเหตุการณ์ซ้ำ • แผนที่ความร้อน แผนก × ประเภท</div>
+          <label style="margin:0">ปี พ.ศ.</label><select id="anYear" style="width:120px"></select></div>
+        <div id="anOut"></div>
       </div>
       <div id="m-qr" class="hidden">
         <div class="hint" style="margin:0">พิมพ์ QR Code ติดหน่วยงาน — พนักงานสแกนแล้วเปิดแบบรายงานที่กรอกแผนก (และสถานที่) ไว้ให้ ไม่ต้องเข้าสู่ระบบ</div>
@@ -1066,6 +1088,94 @@ $('#btnUserNew').onclick = function () { userForm(null); };
 $('#uQ').oninput = renderUsers;
 $('#userTbl').onclick = function (e) { var tr = e.target.closest('tr[data-user]'); if (!tr) return; userForm(USERS.find(function (u) { return u.username === tr.dataset.user; })); };
 
+/* ---------------- รอบ 2: วิเคราะห์ (อัตรา / SPC / เหตุการณ์ซ้ำ / แผนที่ความร้อน / ข้อมูลฐาน) ---------------- */
+function myDepts() { return String((USER && USER.dept) || '').split(/\s*,\s*/).filter(Boolean); }
+/** กราฟเส้น SVG: series [{name, values, color, dash, width, dots, marks:[bool]}] */
+function lineSvg(labels, series, o) {
+  o = o || {};
+  var W = 640, H = o.h || 260, L = 44, R = 26, T = 12, Bm = 38, n = labels.length;
+  var vals = []; series.forEach(function (s) { s.values.forEach(function (v) { if (v !== null && v !== undefined) vals.push(v); }); });
+  var max = Math.max.apply(null, vals.concat([1])) * 1.08, min = 0;
+  var step = Math.pow(10, Math.floor(Math.log10(max / 4))), nice = [1, 2, 2.5, 5, 10].map(function (k) { return k * step; }).find(function (k) { return max / k <= 5; }) || step * 10;
+  max = Math.ceil(max / nice) * nice;
+  var x = function (i) { return L + (n <= 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)); }, y = function (v) { return T + (H - T - Bm) * (1 - (v - min) / (max - min)); };
+  var g = '';
+  for (var t = 0; t <= max + 1e-9; t += nice) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="#EEF2F3"/><text x="' + (L - 6) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + (+t.toFixed(2)) + '</text>';
+  var every = Math.ceil(n / 12);
+  labels.forEach(function (lb, i) { if (i % every === 0 || i === n - 1) g += '<text x="' + x(i) + '" y="' + (H - Bm + 16) + '" text-anchor="middle">' + esc(lb) + '</text>'; });
+  series.forEach(function (s) {
+    var d = '', pen = false;
+    s.values.forEach(function (v, i) { if (v === null || v === undefined) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; });
+    g += '<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.width || 2.5) + '"' + (s.dash ? ' stroke-dasharray="6 5"' : '') + ' stroke-linejoin="round"/>';
+    if (s.dots) s.values.forEach(function (v, i) {
+      if (v === null || v === undefined) return;
+      var hot = s.marks && s.marks[i];
+      g += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="' + (hot ? 5.5 : 3.5) + '" fill="' + (hot ? '#C2410C' : '#fff') + '" stroke="' + (hot ? '#C2410C' : s.color) + '" stroke-width="2"><title>' + esc(labels[i] + ': ' + v) + '</title></circle>';
+    });
+  });
+  return '<div class="lleg">' + series.map(function (s) { return '<span><i class="' + (s.dash ? 'dash' : '') + '" style="background:' + s.color + ';color:' + s.color + '"></i>' + esc(s.name) + '</span>'; }).join('') + '</div>' +
+    '<svg class="lsvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.title || 'กราฟ') + '">' + g + '</svg>';
+}
+var ANA = null;
+function loadAna() {
+  if (!$('#anYear').options.length) { $('#anYear').innerHTML = opts(B.years.slice().reverse().map(function (y) { return { v: y, t: y }; }), B.years[B.years.length - 1], false); $('#anYear').onchange = loadAna; }
+  api('getAnalytics', TOKEN, $('#anYear').value).then(renderAna).catch(function (e) { msg($('#anOut'), 'err', esc(e.message)); });
+}
+function renderAna(a) {
+  ANA = a;
+  var ms = a.months, lbl = MONTHS;
+  var h = '<div class="anagrid">';
+  // อัตรา
+  h += '<div class="card"><h2>อัตรารายงานต่อ 1,000 วันนอน</h2>';
+  if (!a.censusMonths) h += '<div class="msg warn">ยังไม่มีข้อมูลวันนอน — กรอกในตาราง "ข้อมูลฐานรายเดือน" ด้านล่าง เพื่อเทียบข้ามเดือนได้ถูกต้องแม้จำนวนผู้ป่วยไม่เท่ากัน</div>' +
+    lineSvg(lbl, [{ name: 'จำนวนรายงาน (ครั้ง)', values: ms.map(function (m) { return m.count; }), color: '#0E7C7B', dots: true }], { title: 'จำนวนรายงานรายเดือน' });
+  else h += lineSvg(lbl, [
+    { name: 'IR ทั้งหมด /1,000 วันนอน', values: ms.map(function (m) { return m.rate; }), color: '#0E7C7B', dots: true },
+    { name: 'ทางคลินิก /1,000 วันนอน', values: ms.map(function (m) { return m.clinRate; }), color: '#5FA8A6', dots: true },
+    { name: 'ความคลาดเคลื่อนทางยา /1,000 วันนอน', values: ms.map(function (m) { return m.medRate; }), color: '#E0952F', dots: true },
+    { name: 'IR ผู้ป่วยนอก/ER /1,000 ครั้ง', values: ms.map(function (m) { return m.opdRate; }), color: '#7A5CC2', dots: true, dash: true }], { title: 'อัตราต่อ 1,000 วันนอน' }) +
+    '<div class="hint">ข้อมูลวันนอน ' + a.censusMonths + ' จาก 12 เดือน • เดือนที่ไม่มีข้อมูลวันนอนจะไม่แสดงจุด</div>';
+  h += '</div>';
+  // SPC
+  var sp = a.spc;
+  h += '<div class="card"><h2>กราฟควบคุม (SPC) — ' + (sp.type === 'u' ? 'u-chart' : 'c-chart') + '</h2><p class="sub" style="margin:0 0 6px">' + esc(sp.unit) + ' • ย้อนหลังถึง ' + esc(sp.through || '') + ' (ไม่รวมเดือนที่ยังไม่จบ)</p>' +
+    lineSvg(sp.points.map(function (p) { return p.label; }), [
+      { name: sp.type === 'u' ? 'อัตรา' : 'จำนวน', values: sp.points.map(function (p) { return p.value; }), color: '#0E7C7B', dots: true, marks: sp.points.map(function (p) { return p.flags && p.flags.length > 0; }) },
+      { name: 'เส้นกลาง ' + sp.center, values: sp.points.map(function () { return sp.center; }), color: '#5B6B70', width: 1.5 },
+      { name: 'UCL', values: sp.points.map(function (p) { return p.ucl; }), color: '#C2410C', dash: true, width: 1.5 },
+      { name: 'LCL', values: sp.points.map(function (p) { return p.lcl; }), color: '#C2410C', dash: true, width: 1.5 }], { title: 'กราฟควบคุม' }) +
+    (sp.signals.length ? '<b style="font-size:14px">จุดที่ผิดปกติจริง (special cause) — ควรหาสาเหตุ:</b><ul class="spcsig">' + sp.signals.map(function (x) { return '<li><b>' + esc(x.label) + '</b> (' + esc(x.value) + ') — ' + esc(x.flags.join(', ')) + '</li>'; }).join('') + '</ul>'
+      : '<div class="msg ok">ไม่พบจุดผิดปกติ — ความผันผวนอยู่ในระดับปกติของระบบ (common cause)</div>') +
+    (sp.type === 'c' ? '<div class="hint">กรอกวันนอนอย่างน้อย 6 เดือน ระบบจะเปลี่ยนเป็น u-chart (ปรับตามจำนวนผู้ป่วย)</div>' : '') + '</div>';
+  h += '</div>';
+  // สัญญาณเหตุการณ์ซ้ำ
+  h += '<div class="card" style="margin-top:16px"><h2>🔁 สัญญาณเหตุการณ์ซ้ำ</h2><p class="sub">ประเภทเหตุการณ์เดียวกันในแผนกเดียวกันเกิดซ้ำภายในช่วงเวลาที่กำหนด (ค่าตั้ง REPEAT_N / REPEAT_DAYS) — นับถึงวันนี้</p>' +
+    (a.signals.length ? '<div class="tbl"><table><tr><th>แผนก</th><th>ประเภทเหตุการณ์</th><th>ครั้ง</th><th>ช่วง</th><th>IR</th></tr>' + a.signals.map(function (g) {
+      return '<tr><td><b>' + esc(g.dept) + '</b></td><td>' + esc(g.eventType) + '</td><td><span class="badge b-bad">' + g.count + '</span>' + (g.severe ? ' <span class="hint">รุนแรง ' + g.severe + '</span>' : '') + '</td><td>' + esc(g.first) + ' – ' + esc(g.last) +
+        '</td><td>' + g.irNos.map(function (n) { return '<a href="#" data-openir="' + esc(n) + '">' + esc(n) + '</a>'; }).join(', ') + '</td></tr>';
+    }).join('') + '</table></div>' : '<div class="msg ok">ไม่มีกลุ่มเหตุการณ์ที่เกิดซ้ำถึงเกณฑ์ในช่วงนี้</div>') + '</div>';
+  // แผนที่ความร้อน
+  var ht = a.heat, mx = Math.max.apply(null, [1].concat(ht.cells.reduce(function (x, r) { return x.concat(r); }, [])));
+  var col = function (v) { if (!v) return 'background:#F6F8F9;color:#B7C2C4'; var t = v / mx; return 'background:rgba(14,124,123,' + (0.12 + 0.88 * t).toFixed(2) + ');color:' + (t > 0.45 ? '#fff' : '#0B5F5E'); };
+  h += '<div class="card" style="margin-top:16px"><h2>แผนที่ความร้อน: แผนกที่ต้องแก้ไข × ประเภทความเสี่ยง (ปี ' + a.year + ')</h2><p class="sub">15 แผนกที่มีรายงานมากที่สุด — สีเข้ม = จุดเสี่ยงที่ควรจัดลำดับก่อน</p>' +
+    (ht.depts.length ? '<div class="rt-wrap" style="overflow:auto"><table class="heat"><tr><th></th>' + ht.cats.map(function (c) { return '<th class="v">' + esc(c) + '</th>'; }).join('') + '<th class="v">รวม</th></tr>' +
+      ht.depts.map(function (d, i) { return '<tr><th>' + esc(d) + '</th>' + ht.cells[i].map(function (v) { return '<td style="' + col(v) + '">' + (v || '·') + '</td>'; }).join('') + '<td style="background:#EEF2F3;color:#102A2E">' + ht.totals[i] + '</td></tr>'; }).join('') +
+      '</table></div>' : '<div class="hint">ไม่มีข้อมูลปีนี้</div>') + '</div>';
+  // ข้อมูลฐาน
+  h += '<div class="card" style="margin-top:16px"><h2>ข้อมูลฐานรายเดือน (ตัวหารของอัตรา) — ปี ' + a.year + '</h2><p class="sub">ขอตัวเลขจากเวชระเบียน/HOSxP ทุกต้นเดือน — เว้นว่างได้ถ้ายังไม่มี</p><div class="tbl"><table class="cens"><tr><th>เดือน</th><th>วันนอนผู้ป่วยใน</th><th>รับใหม่ (admit)</th><th>ผู้ป่วยนอก (ครั้ง)</th><th>ฉุกเฉิน (ครั้ง)</th><th>IR</th></tr>' +
+    ms.map(function (m, i) {
+      var f = function (k) { return '<td><input inputmode="numeric" data-m="' + m.m + '" data-k="' + k + '" value="' + (m[k] === null || m[k] === undefined ? '' : m[k]) + '"></td>'; };
+      return '<tr><td>' + MONTHS[i] + '</td>' + f('patientDays') + f('admissions') + f('opdVisits') + f('erVisits') + '<td>' + m.count + '</td></tr>';
+    }).join('') + '</table></div><div id="cenMsg"></div><button class="btn sm" id="btnCen" style="margin-top:12px">บันทึกข้อมูลฐาน</button></div>';
+  $('#anOut').innerHTML = h;
+  $('#anOut').onclick = function (e) { var t = e.target.closest('[data-openir]'); if (t) { e.preventDefault(); openIR(t.dataset.openir); } };
+  $('#btnCen').onclick = function () {
+    var rows = {}; $$('#anOut table.cens input').forEach(function (inp) { var m = inp.dataset.m; rows[m] = rows[m] || { m: +m }; rows[m][inp.dataset.k] = inp.value.trim(); });
+    api('saveCensus', TOKEN, a.year, Object.keys(rows).map(function (k) { return rows[k]; })).then(function (r) { renderAna(r); msg($('#cenMsg'), 'ok', 'บันทึกแล้ว — คำนวณอัตราใหม่เรียบร้อย'); })
+      .catch(function (e) { msg($('#cenMsg'), 'err', esc(e.message)); });
+  };
+}
+
 /* ---------------- report form ---------------- */
 $('#deptFilter').oninput = function () {
   var q = this.value.trim(); $$('#cDept .chip').forEach(function (c) { c.classList.toggle('hidden', q && c.dataset.v.indexOf(q) < 0); });
@@ -1237,7 +1347,7 @@ function doLogoutLocal() {
 function showManage() {
   $('#loginBox').classList.toggle('hidden', !!TOKEN); $('#mgBox').classList.toggle('hidden', !TOKEN);
   $$('.sub-tabs .adm').forEach(function (b) { b.classList.toggle('hidden', !USER || USER.role !== 'ADMIN' || apiV() < 2); });
-  $$('.sub-tabs .rmonly').forEach(function (b) { b.classList.toggle('hidden', !USER || USER.role === 'DEPT' || apiV() < 2); });
+  $$('.sub-tabs .rmonly').forEach(function (b) { b.classList.toggle('hidden', !USER || USER.role === 'DEPT' || apiV() < (b.classList.contains('v3') ? 3 : 2)); });
   var cur = $('.sub-tabs button.on');
   if (cur && cur.classList.contains('hidden')) $('.sub-tabs button[data-m="ir"]').click();
   else if (TOKEN) { if (!cur || cur.dataset.m === 'ir') loadIR(); }
@@ -1263,7 +1373,8 @@ $('#lgP').onkeydown = function (e) { if (e.key === 'Enter') $('#btnLogin').click
 $$('.sub-tabs button').forEach(function (b) {
   b.onclick = function () {
     $$('.sub-tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    ['ir', 'capa', 'reg', 'users', 'qr'].forEach(function (m) { $('#m-' + m).classList.toggle('hidden', m !== b.dataset.m); });
+    ['ir', 'capa', 'reg', 'users', 'qr', 'ana'].forEach(function (m) { $('#m-' + m).classList.toggle('hidden', m !== b.dataset.m); });
+    if (b.dataset.m === 'ana') loadAna();
     if (b.dataset.m === 'ir') loadIR(); if (b.dataset.m === 'capa') loadCapa(); if (b.dataset.m === 'reg') loadReg();
     if (b.dataset.m === 'users') loadUsers(); if (b.dataset.m === 'qr') qrInit();
   };
@@ -1441,7 +1552,8 @@ function capaHead() { return '<tr><th>ID</th><th>IR/Risk</th><th>มาตรก
 function capaRow(a) {
   return '<tr class="click" data-act="' + esc(a.actionId) + '"><td>' + esc(a.actionId) + '</td><td>' + esc(a.irNo || a.riskId) + '</td><td>' + esc(a.action) + '<div class="hint">' + esc(a.actionType) + '</div></td><td>' + esc(a.strength) +
     '</td><td>' + esc(a.ownerDept) + '<div class="hint">' + esc(a.ownerName) + '</div></td><td' + (a.overdue ? ' style="color:var(--coral);font-weight:600"' : '') + '>' + esc(a.dueDate) +
-    '</td><td><span class="badge ' + (a.status === 'เสร็จสิ้น' ? 'b-ok' : a.overdue ? 'b-bad' : 'b-info') + '">' + esc(a.status) + '</span></td><td>' + esc(a.effectiveness) + '</td></tr>';
+    '</td><td><span class="badge ' + (a.status === 'เสร็จสิ้น' ? 'b-ok' : a.overdue ? 'b-bad' : 'b-info') + '">' + esc(a.status) + '</span></td><td>' + esc(a.effectiveness) +
+    (a.needEval ? ' <span class="badge b-warn">รอประเมินผล</span>' : '') + '</td></tr>';
 }
 function capaForm(a, after) {
   a = a || {};
@@ -1488,11 +1600,12 @@ $('#btnRegNew').onclick = function () { regForm({}); };
 function loadReg() {
   api('getRegister', TOKEN).then(function (rows) {
     REG = rows;
-    $('#regTbl').innerHTML = '<tr><th>ID</th><th>แผนก</th><th>ความเสี่ยง</th><th>ประเภท</th><th>L</th><th>I</th><th>คะแนน</th><th>ระดับ</th><th>IR ที่เกี่ยวข้อง</th><th>ทบทวนถัดไป</th></tr>' +
+    $('#regTbl').innerHTML = '<tr><th>ID</th><th>แผนก</th><th>ความเสี่ยง</th><th>ประเภท</th><th>L</th><th>I</th><th>คะแนน</th><th>ระดับ</th><th>IR 12 เดือน</th><th>ทบทวนถัดไป</th></tr>' +
       (rows.length ? rows.map(function (r) {
         return '<tr class="click" data-rid="' + esc(r.riskId) + '"><td>' + esc(r.riskId) + '</td><td>' + esc(r.dept) + '</td><td>' + esc(r.riskName) + '<div class="hint">' + esc(r.prevention) + '</div></td><td>' + esc(r.category) +
           '</td><td>' + esc(r.likelihood) + '</td><td>' + esc(r.impact) + '</td><td><b>' + esc(r.score) + '</b></td><td><span class="badge" style="background:' + heatColor(r.likelihood, r.impact) + ';color:#fff">' + esc(r.level) +
-          '</span></td><td>' + esc(r.linkedIr) + '</td><td>' + esc(r.reviewDate) + '</td></tr>';
+          '</span></td><td>' + (r.ir12 === undefined ? esc(r.linkedIr) : esc(r.ir12) + (r.suggestL && +r.suggestL !== +r.likelihood ? '<div class="hint" style="margin:0">L แนะนำ ' + r.suggestL + (r.suggestL > r.likelihood ? ' ▲' : ' ▼') + '</div>' : '')) +
+          '</td><td>' + esc(r.reviewDate) + '</td></tr>';
       }).join('') : '<tr><td colspan="10" class="hint">ยังไม่มีข้อมูล — กด "+ เพิ่มความเสี่ยง"</td></tr>');
   }).catch(function (e) { alert(e.message); });
 }
@@ -1505,14 +1618,18 @@ function regForm(r) {
   var lk = [{ v: 1, t: '1 - แทบไม่เกิด (< 1 ครั้ง/ปี)' }, { v: 2, t: '2 - ไม่บ่อย (1-2 ครั้ง/ปี)' }, { v: 3, t: '3 - เป็นครั้งคราว (ทุก 2-3 เดือน)' }, { v: 4, t: '4 - บ่อย (ทุกเดือน)' }, { v: 5, t: '5 - บ่อยมาก (ทุกสัปดาห์)' }];
   var im = [{ v: 1, t: '1 - น้อยมาก (A / 1)' }, { v: 2, t: '2 - น้อย (B–C / 2)' }, { v: 3, t: '3 - ปานกลาง (D–E / 3)' }, { v: 4, t: '4 - สูง (F–G / 4)' }, { v: 5, t: '5 - สูงมาก (H–I / 5)' }];
   openModal('<div class="mhead"><h2>' + (r.riskId ? 'ความเสี่ยง ' + esc(r.riskId) : 'เพิ่มความเสี่ยงในทะเบียน') + '</h2><button class="iconbtn right" onclick="closeModal()" title="ปิด">' + IC.close + '</button></div>' +
-    '<div class="grid" style="margin-top:10px"><div><label>แผนก/ทีม</label><select id="rgDept"' + (USER.role === 'DEPT' ? ' disabled' : '') + '>' + opts(B.lists['แผนก'], r.dept || USER.dept) + '</select></div>' +
+    '<div class="grid" style="margin-top:10px"><div><label>แผนก/ทีม</label><select id="rgDept"' + (USER.role === 'DEPT' && myDepts().length < 2 ? ' disabled' : '') + '>' + opts(USER.role === 'DEPT' ? myDepts() : B.lists['แผนก'], r.dept || myDepts()[0], USER.role !== 'DEPT') + '</select></div>' +
     '<div><label>ประเภทความเสี่ยง</label><select id="rgCat">' + opts(B.lists['ประเภทความเสี่ยง'], r.category) + '</select></div>' +
     '<div><label>สถานะ</label><select id="rgStatus">' + opts(['ใช้งาน', 'เฝ้าระวัง', 'ควบคุมได้แล้ว', 'ยกเลิก'], r.status || 'ใช้งาน', false) + '</select></div></div>' +
     '<label style="margin-top:12px">ความเสี่ยง <span class="req">*</span></label><input id="rgName" value="' + esc(r.riskName) + '" placeholder="เช่น การจ่ายยาผิดคน / ยา High Alert">' +
     '<label style="margin-top:12px">สาเหตุ/ปัจจัยเสี่ยง</label><textarea id="rgCause">' + esc(r.cause) + '</textarea>' +
+    (apiV() >= 3 ? '<label style="margin-top:12px">ประเภทเหตุการณ์ที่เกี่ยวข้อง <span class="hint">ใช้นับ IR ที่เกิดจริงเพื่อแนะนำโอกาสเกิด</span></label><div class="chips" id="rgEt">' +
+      (B.lists['ประเภทเหตุการณ์'] || []).map(function (t) { return '<span class="chip' + (String(r.eventTypes || '').split(/\s*,\s*/).indexOf(t) >= 0 ? ' on' : '') + '" data-v="' + esc(t) + '">' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
     '<div class="grid" style="margin-top:8px"><div><label>โอกาสเกิด (Likelihood)</label><select id="rgL">' + opts(lk, r.likelihood || 3, false) + '</select></div>' +
     '<div><label>ผลกระทบ (Impact)</label><select id="rgI">' + opts(im, r.impact || 3, false) + '</select></div>' +
     '<div><label>คะแนน / ระดับ</label><div id="rgScore" style="padding:9px 0;font-weight:700"></div></div></div>' +
+    (r.suggestL ? '<div class="sugL hint">จาก IR ที่เกิดจริงใน 12 เดือน: <b>' + esc(r.ir12) + ' ครั้ง</b> → โอกาสเกิดแนะนำ <b>' + esc(r.suggestL) + '</b> ' +
+      (+r.suggestL !== +r.likelihood ? '<button type="button" class="btn sm ghost" id="rgUseL">ใช้ค่าแนะนำ</button>' : '✓ ตรงกับที่ประเมินไว้') + '</div>' : '') +
     '<label style="margin-top:12px">มาตรการควบคุมที่มีอยู่</label><textarea id="rgCtl">' + esc(r.controls) + '</textarea>' +
     '<label style="margin-top:12px">มาตรการป้องกันเพิ่มเติม</label><textarea id="rgPrev">' + esc(r.prevention) + '</textarea>' +
     '<div class="grid" style="margin-top:8px"><div><label>ผู้รับผิดชอบ</label><input id="rgOwner" value="' + esc(r.owner) + '"></div><div><label>วันทบทวนถัดไป</label><input type="date" id="rgRev" value="' + esc(r.reviewDate) + '"></div></div>' +
@@ -1523,9 +1640,12 @@ function regForm(r) {
     $('#rgScore').innerHTML = '<span class="badge" style="background:' + heatColor(L, I) + ';color:#fff;font-size:14px;padding:8px 14px">' + s + ' — ' + lv + '</span>';
   };
   $('#rgL').onchange = upd; $('#rgI').onchange = upd; upd();
+  if ($('#rgEt')) $('#rgEt').onclick = function (e) { var c = e.target.closest('.chip'); if (c) c.classList.toggle('on'); };
+  if ($('#rgUseL')) $('#rgUseL').onclick = function () { $('#rgL').value = r.suggestL; upd(); };
   $('#rgSave').onclick = function () {
     var d = { riskId: r.riskId, dept: $('#rgDept').value, category: $('#rgCat').value, status: $('#rgStatus').value, riskName: $('#rgName').value, cause: $('#rgCause').value,
       likelihood: $('#rgL').value, impact: $('#rgI').value, controls: $('#rgCtl').value, prevention: $('#rgPrev').value, owner: $('#rgOwner').value, reviewDate: $('#rgRev').value };
+    if ($('#rgEt')) d.eventTypes = chipVals($('#rgEt'));
     api('saveRisk', TOKEN, d).then(function () { closeModal(); loadReg(); }).catch(function (e) { msg($('#rgMsg'), 'err', esc(e.message)); });
   };
 }
