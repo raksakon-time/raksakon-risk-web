@@ -28,7 +28,8 @@ const SH = {
   USERS: 'Users',          // ผู้ใช้ทีมความเสี่ยง/หัวหน้าแผนก
   KPI: 'KPI',              // ตัวชี้วัด (สร้างอัตโนมัติ)
   MONTHLY: 'Monthly',      // สรุปรายเดือน (สร้างอัตโนมัติ)
-  LOG: 'AuditLog'          // บันทึกการแก้ไข
+  LOG: 'AuditLog',         // บันทึกการแก้ไข
+  PUSH: 'PushTokens'       // อุปกรณ์ที่เปิดรับแจ้งเตือน (Web Push)
 };
 
 /** [key, หัวคอลัมน์ภาษาไทย] — ห้ามสลับลำดับคอลัมน์ในชีต */
@@ -72,6 +73,10 @@ const SCHEMA = {
   ],
   AuditLog: [
     ['ts', 'เวลา'], ['user', 'ผู้ใช้'], ['action', 'การกระทำ'], ['ref', 'อ้างอิง'], ['detail', 'รายละเอียด']
+  ],
+  PushTokens: [
+    ['token', 'FCM Token'], ['username', 'ชื่อผู้ใช้'], ['device', 'อุปกรณ์'], ['createdAt', 'วันที่ลงทะเบียน'],
+    ['lastSeen', 'ใช้งานล่าสุด'], ['active', 'ใช้งาน (TRUE/FALSE)'], ['lastError', 'ข้อผิดพลาดล่าสุด']
   ]
 };
 
@@ -147,7 +152,12 @@ const DEFAULT_SETTINGS = [
   ['AI_MODEL', 'claude-sonnet-5-5', 'รุ่นโมเดล Claude ที่ใช้'],
   ['AI_MAX_TOKENS', '4000', 'ความยาวคำตอบสูงสุดของ AI (tokens)'],
   ['AI_HOURLY_LIMIT', '30', 'จำนวนครั้งเรียก AI สูงสุดต่อชั่วโมงทั้งระบบ (คุมค่าใช้จ่าย)'],
-  ['AI_SIMILAR_DAYS', '365', 'ดึงเหตุการณ์ที่คล้ายกันย้อนหลังกี่วันไปให้ AI ประกอบการวิเคราะห์']
+  ['AI_SIMILAR_DAYS', '365', 'ดึงเหตุการณ์ที่คล้ายกันย้อนหลังกี่วันไปให้ AI ประกอบการวิเคราะห์'],
+  ['PUSH_ENABLED', 'TRUE', 'เปิดใช้ Web Push แจ้งเตือนบนมือถือ/คอมพิวเตอร์ — TRUE/FALSE (กุญแจ Firebase ตั้งที่เมนู ไม่เก็บในชีต)'],
+  ['PUSH_SITE_URL', 'https://raksakon-time.github.io/raksakon-risk-web/', 'ที่อยู่หน้าเว็บที่เปิดเมื่อกดแจ้งเตือน'],
+  ['PUSH_NEW_IR', 'TRUE', 'แจ้งเตือนเมื่อมีรายงานใหม่ → ทีม RM/ADMIN และหัวหน้าแผนกที่ต้องแก้ไข (TRUE/FALSE)'],
+  ['PUSH_STATUS', 'TRUE', 'แจ้งเตือนหัวหน้าแผนกเมื่อสถานะ IR เปลี่ยน (TRUE/FALSE)'],
+  ['PUSH_DIGEST', 'TRUE', 'แจ้งเตือนสรุปงานค้างทุกเช้า พร้อมอีเมลสรุปรายวัน (TRUE/FALSE)']
 ];
 
 /* =========================================================================
@@ -171,7 +181,8 @@ function apiFunctions_() {
     getPublicIncidents: getPublicIncidents, getPublicIncident: getPublicIncident,
     login: login, logout: logout, getIncidents: getIncidents, getIncident: getIncident, updateIncident: updateIncident,
     saveRCA: saveRCA, saveAction: saveAction, getActions: getActions, getRegister: getRegister, saveRisk: saveRisk,
-    aiAnalyzeRCA: aiAnalyzeRCA, getReport: getReport, exportReportSheet: exportReportSheet
+    aiAnalyzeRCA: aiAnalyzeRCA, getReport: getReport, exportReportSheet: exportReportSheet,
+    pushSubscribe: pushSubscribe, pushUnsubscribe: pushUnsubscribe, pushTest: pushTest, pushBroadcast: pushBroadcast
   };
 }
 
@@ -216,6 +227,9 @@ function onOpen() {
     .addSeparator()
     .addItem('ตั้งค่า Claude API key (AI ช่วยวิเคราะห์ RCA)', 'uiSetApiKey')
     .addItem('ทดสอบการเชื่อมต่อ Claude', 'aiTest')
+    .addSeparator()
+    .addItem('ตั้งค่า Web Push (กุญแจ Firebase)', 'uiSetFcmKey')
+    .addItem('ทดสอบ Web Push (ส่งถึง ADMIN ทุกเครื่อง)', 'pushTestAdmins')
     .addToUi();
 }
 
@@ -323,7 +337,8 @@ function getBootstrap() {
     rcaLevels: splitList_(s.RCA_LEVELS),
     sentinelLevels: splitList_(s.SENTINEL_LEVELS),
     years: yearsAvailable_(),
-    publicRegister: String(s.PUBLIC_REGISTER).toUpperCase() !== 'FALSE'
+    publicRegister: String(s.PUBLIC_REGISTER).toUpperCase() !== 'FALSE',
+    push: pushReady_(s)
   };
 }
 
@@ -342,6 +357,7 @@ function submitIncident(f) {
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
+  let saved = null, out = null;
   try {
     const irNo = nextIrNo_();
     const now = new Date();
@@ -372,11 +388,15 @@ function submitIncident(f) {
     append_(SH.INC, rec);
     log_('public', 'SUBMIT', irNo, rec.riskCategory + ' / ' + sev);
     try { notifyNewIncident_(rec, s); } catch (e) { log_('system', 'MAIL_ERROR', irNo, e.message); }
-    return { irNo: irNo, rcaRequired: rec.rcaRequired === 'ใช่', isSentinel: rec.isSentinel === 'ใช่',
+    saved = rec;
+    out = { irNo: irNo, rcaRequired: rec.rcaRequired === 'ใช่', isSentinel: rec.isSentinel === 'ใช่',
       harmClass: rec.harmClass };
   } finally {
     lock.releaseLock();
   }
+  // ส่ง Web Push หลังปลดล็อก เพื่อไม่ให้ผู้รายงานคนถัดไปต้องรอ
+  try { pushNewIncident_(saved, s); } catch (e) { log_('system', 'PUSH_ERROR', saved.irNo, e.message); }
+  return out;
 }
 
 /** ติดตามสถานะรายงาน (แสดงเฉพาะข้อมูลที่ไม่ระบุตัวตนผู้ป่วย) */
@@ -516,6 +536,7 @@ function getIncident(token, irNo) {
 function updateIncident(token, irNo, patch) {
   const user = auth_(token, ['ADMIN', 'RM', 'DEPT']);
   const s = settings_();
+  let changed = null, result = null;
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const key = normIr_(irNo);
@@ -527,6 +548,7 @@ function updateIncident(token, irNo, patch) {
       ? ['status', 'reviewNote']
       : ['status', 'reviewNote', 'riskCategory', 'severity', 'eventTypes', 'respDepts', 'safetyGoal', 'dueDate', 'patientType', 'hn'];
     const before = {};
+    const oldStatus = r.status;
     allowed.forEach(k => {
       if (patch[k] === undefined) return;
       before[k] = r[k];
@@ -548,8 +570,11 @@ function updateIncident(token, irNo, patch) {
     r.updatedAt = new Date();
     writeRow_(SH.INC, r._row, r);
     log_(user.username, 'UPDATE_IR', r.irNo, JSON.stringify(before).slice(0, 400));
-    return ser_(r);
+    changed = oldStatus !== r.status ? { r: r, oldStatus: oldStatus } : null;
+    result = ser_(r);
   } finally { lock.releaseLock(); }
+  if (changed) { try { pushStatusChange_(changed.r, changed.oldStatus, user, s); } catch (e) { log_('system', 'PUSH_ERROR', changed.r.irNo, e.message); } }
+  return result;
 }
 
 function saveRCA(token, d) {
@@ -859,6 +884,7 @@ function dailyDigest_() {
   const overdue = inc.filter(r => r.status !== 'ปิดเรื่อง' && r.dueDate instanceof Date && r.dueDate < today && r.source !== 'Legacy');
   const capaOver = readAll_(SH.CAPA).filter(a => a.status !== 'เสร็จสิ้น' && a.status !== 'ยกเลิก' && a.dueDate instanceof Date && a.dueDate < today);
   if (!pendingNew.length && !rcaPending.length && !overdue.length && !capaOver.length) return;
+  try { pushDigest_(s, pendingNew, rcaPending, overdue, capaOver); } catch (e) { log_('system', 'PUSH_ERROR', 'digest', e.message); }
   const to = recipients_(s, []);
   if (!to.length) return;
   const line = r => '  - ' + r.irNo + ' | ' + r.riskCategory + ' | ระดับ ' + r.severity + ' | ' + (r.respDepts || '');
@@ -1751,4 +1777,262 @@ function getPublicIncident(irNo) {
     eventTypes: r.eventTypes, respDepts: r.respDepts, riskCategory: r.riskCategory, riskGroup: r.riskGroup,
     severity: String(r.severity), harmClass: r.harmClass, safetyGoal: r.safetyGoal, status: r.status, masked: mask
   };
+}
+
+/* =========================================================================
+ * 15) Web Push แจ้งเตือนผ่าน Firebase Cloud Messaging (FCM HTTP v1)
+ *     - หน้าเว็บ (GitHub Pages) ขอ token จาก Firebase แล้วส่งมาเก็บในชีต PushTokens
+ *     - ฝั่งนี้ส่งข้อความผ่าน FCM โดยใช้กุญแจบัญชีบริการ (service account)
+ *       ที่เก็บใน Script Properties (FCM_SERVICE_ACCOUNT) — ไม่อยู่ในชีต/ไม่อยู่บน GitHub
+ *     - ข้อความแจ้งเตือนไม่มี HN ชื่อบุคคล หรือรายละเอียดเหตุการณ์ (แสดงบนหน้าจอล็อกได้)
+ * ========================================================================= */
+const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+const FCM_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+function fcmCred_() {
+  const raw = PropertiesService.getScriptProperties().getProperty('FCM_SERVICE_ACCOUNT');
+  if (!raw) return null;
+  try {
+    const j = JSON.parse(raw);
+    return (j.client_email && j.private_key && j.project_id) ? j : null;
+  } catch (e) { return null; }
+}
+function pushReady_(s) { return String((s || settings_()).PUSH_ENABLED).toUpperCase() !== 'FALSE' && !!fcmCred_(); }
+function pushOn_(s, key) { return pushReady_(s) && String(s[key]).toUpperCase() !== 'FALSE'; }
+function b64url_(x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); }
+
+/** ขอ OAuth access token ด้วย JWT ที่ลงนามด้วยกุญแจบัญชีบริการ (RS256) — เก็บในแคช 50 นาที */
+function fcmAccessToken_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('fcm_at');
+  if (hit) return hit;
+  const c = fcmCred_();
+  if (!c) throw new Error('ยังไม่ได้ตั้งค่ากุญแจ Firebase (เมนู ตั้งค่า Web Push)');
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64url_(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = b64url_(JSON.stringify({ iss: c.client_email, scope: FCM_SCOPE, aud: FCM_TOKEN_URL, iat: now, exp: now + 3600 }));
+  const sig = b64url_(Utilities.computeRsaSha256Signature(head + '.' + claim, c.private_key));
+  const res = UrlFetchApp.fetch(FCM_TOKEN_URL, {
+    method: 'post', muteHttpExceptions: true,
+    payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: head + '.' + claim + '.' + sig }
+  });
+  if (res.getResponseCode() !== 200) throw new Error('ขอสิทธิ์ Firebase ไม่สำเร็จ (' + res.getResponseCode() + '): ' + res.getContentText().slice(0, 200));
+  const at = JSON.parse(res.getContentText()).access_token;
+  cache.put('fcm_at', at, 3000);
+  return at;
+}
+
+/** อุปกรณ์ที่รับแจ้งเตือน + ข้อมูลผู้ใช้ปัจจุบัน (บทบาท/แผนกอ่านจากชีต Users ทุกครั้ง) */
+function pushTargets_(filter) {
+  const users = {};
+  readAll_(SH.USERS).forEach(u => {
+    if (String(u.active).toUpperCase() === 'FALSE') return;
+    users[String(u.username).trim().toLowerCase()] = { username: u.username, role: String(u.role).toUpperCase(), dept: String(u.dept || '').trim() };
+  });
+  const seen = {};
+  return readAll_(SH.PUSH).filter(t => {
+    if (String(t.active).toUpperCase() === 'FALSE' || !t.token || seen[t.token]) return false;
+    const u = users[String(t.username).trim().toLowerCase()];
+    if (!u || !filter(u)) return false;
+    t.user = u; seen[t.token] = 1;
+    return true;
+  });
+}
+function isRmRole_(u) { return u.role === 'ADMIN' || u.role === 'RM'; }
+
+/**
+ * ส่งข้อความถึงหลายอุปกรณ์ — msg: {title, body, link?, tag?, urgent?, irNo?}
+ * ใช้ข้อความแบบ data แล้วให้ service worker แสดงเอง (ควบคุมการกด/ไอคอนได้ทุกเบราว์เซอร์)
+ * token ที่ FCM แจ้งว่าใช้ไม่ได้แล้วจะถูกปิดอัตโนมัติ
+ */
+function sendPush_(targets, msg, s) {
+  const out = { sent: 0, failed: 0, removed: 0 };
+  if (!targets.length) return out;
+  s = s || settings_();
+  const c = fcmCred_();
+  const at = fcmAccessToken_();
+  const url = 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(c.project_id) + '/messages:send';
+  const site = String(s.PUSH_SITE_URL || '').trim();
+  const link = msg.link || (site ? site + (msg.irNo ? '#ir=' + encodeURIComponent(msg.irNo) : '') : '');
+  const data = {
+    title: String(msg.title || '').slice(0, 80), body: String(msg.body || '').slice(0, 240), link: link,
+    tag: String(msg.tag || msg.irNo || 'rm'), urgent: msg.urgent ? '1' : '0', irNo: String(msg.irNo || '')
+  };
+  const reqs = targets.map(t => ({
+    url: url, method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + at },
+    payload: JSON.stringify({ message: { token: t.token, data: data,
+      webpush: { headers: { Urgency: msg.urgent ? 'high' : 'normal', TTL: msg.urgent ? '172800' : '86400' } } } })
+  }));
+  const dead = [];
+  for (let i = 0; i < reqs.length; i += 50) {
+    UrlFetchApp.fetchAll(reqs.slice(i, i + 50)).forEach((res, j) => {
+      const code = res.getResponseCode();
+      if (code === 200) { out.sent++; return; }
+      out.failed++;
+      const t = targets[i + j];
+      let reason = 'HTTP ' + code;
+      try {
+        const e = JSON.parse(res.getContentText()).error || {};
+        reason = (e.status || '') + ' ' + ((e.details || []).map(d => d.errorCode).filter(Boolean).join(',') || '') + ' ' + String(e.message || '').slice(0, 80);
+        const codes = (e.details || []).map(d => d.errorCode);
+        if (code === 404 || codes.indexOf('UNREGISTERED') >= 0 || codes.indexOf('SENDER_ID_MISMATCH') >= 0 ||
+            (code === 400 && /registration token/i.test(e.message || ''))) dead.push(t);
+      } catch (x) { /* ignore */ }
+      t.lastError = reason.trim().slice(0, 200);
+    });
+  }
+  if (dead.length) {
+    dead.forEach(t => { t.active = false; writeRow_(SH.PUSH, t._row, t); });
+    out.removed = dead.length;
+  }
+  return out;
+}
+
+/** เหตุการณ์: มีรายงานใหม่ → ทีม RM/ADMIN ทุกคน + หัวหน้าแผนกที่ต้องแก้ไข */
+function pushNewIncident_(rec, s) {
+  if (!rec || !pushOn_(s, 'PUSH_NEW_IR')) return;
+  const depts = splitList_(rec.respDepts);
+  const targets = pushTargets_(u => isRmRole_(u) || (u.role === 'DEPT' && depts.indexOf(u.dept) >= 0));
+  const sentinel = rec.isSentinel === 'ใช่', rca = rec.rcaRequired === 'ใช่';
+  const title = (sentinel ? '🚨 Sentinel ' : rca ? '⚠️ IR ใหม่ ' : '🆕 IR ใหม่ ') + rec.irNo + ' · ระดับ ' + rec.severity;
+  const body = rec.riskCategory + ' • ' + (rec.harmClass || '') + '\nแผนกที่ต้องแก้ไข: ' + (rec.respDepts || '-') +
+    (sentinel ? '\nเหตุการณ์ร้ายแรง — โปรดตรวจสอบทันที' : rca ? '\nต้องทำ RCA ภายใน ' + fmtD_(rec.dueDate) : '');
+  const r = sendPush_(targets, { title: title, body: body, irNo: rec.irNo, urgent: sentinel || rca }, s);
+  log_('system', 'PUSH_NEW', rec.irNo, JSON.stringify(r));
+}
+
+/** เหตุการณ์: สถานะเปลี่ยน → หัวหน้าแผนกที่ต้องแก้ไข (ไม่ส่งถึงผู้ที่เปลี่ยนเอง) */
+function pushStatusChange_(r, oldStatus, actor, s) {
+  if (!pushOn_(s, 'PUSH_STATUS')) return;
+  const depts = splitList_(r.respDepts);
+  const me = String(actor.username).toLowerCase();
+  const targets = pushTargets_(u => u.role === 'DEPT' && depts.indexOf(u.dept) >= 0 && String(u.username).toLowerCase() !== me);
+  if (!targets.length) return;
+  const res = sendPush_(targets, {
+    title: 'อัปเดต ' + r.irNo + ': ' + r.status,
+    body: oldStatus + ' → ' + r.status + '\nโดย ' + (actor.displayName || actor.username) + ' • ' + r.riskCategory,
+    irNo: r.irNo, tag: r.irNo + '-status'
+  }, s);
+  log_('system', 'PUSH_STATUS', r.irNo, JSON.stringify(res));
+}
+
+/** สรุปงานค้างทุกเช้า — ทีม RM เห็นทั้ง รพ. หัวหน้าแผนกเห็นเฉพาะแผนกตน */
+function pushDigest_(s, pendingNew, rcaPending, overdue, capaOver) {
+  if (!pushOn_(s, 'PUSH_DIGEST')) return;
+  const targets = pushTargets_(u => isRmRole_(u) || u.role === 'DEPT');
+  const byUser = {};
+  targets.forEach(t => { const k = t.user.username; (byUser[k] = byUser[k] || { u: t.user, list: [] }).list.push(t); });
+  const inDept = (d) => (r) => splitList_(r.respDepts).indexOf(d) >= 0;
+  let total = { sent: 0, failed: 0, removed: 0 };
+  Object.keys(byUser).forEach(k => {
+    const u = byUser[k].u;
+    const f = isRmRole_(u) ? (() => true) : inDept(u.dept);
+    const n = [pendingNew.filter(f).length, rcaPending.filter(f).length, overdue.filter(f).length,
+      capaOver.filter(a => isRmRole_(u) || String(a.ownerDept).trim() === u.dept).length];
+    if (!n.some(x => x > 0)) return;
+    const parts = [];
+    if (n[0]) parts.push('IR ใหม่ยังไม่รับเรื่อง ' + n[0]);
+    if (n[1]) parts.push('RCA ค้าง ' + n[1]);
+    if (n[2]) parts.push('IR เกินกำหนด ' + n[2]);
+    if (n[3]) parts.push('CAPA เกินกำหนด ' + n[3]);
+    const r = sendPush_(byUser[k].list, {
+      title: '☀️ งานความเสี่ยงวันนี้' + (isRmRole_(u) ? '' : ' • ' + u.dept), body: parts.join(' • '), tag: 'digest'
+    }, s);
+    Object.keys(total).forEach(x => total[x] += r[x]);
+  });
+  log_('system', 'PUSH_DIGEST', '', JSON.stringify(total));
+}
+
+/* ---------- API สำหรับหน้าเว็บ ---------- */
+
+/** ลงทะเบียนอุปกรณ์นี้ให้รับแจ้งเตือนของผู้ใช้ที่ล็อกอินอยู่ */
+function pushSubscribe(token, d) {
+  const user = auth_(token, ['ADMIN', 'RM', 'DEPT']);
+  d = d || {};
+  const t = String(d.token || '').trim();
+  if (!/^[\w:\-.]{20,4096}$/.test(t)) throw new Error('token การแจ้งเตือนไม่ถูกต้อง');
+  const device = clean_(d.device).slice(0, 120);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const now = new Date();
+    const ex = readAll_(SH.PUSH).find(x => x.token === t);
+    if (ex) {
+      Object.assign(ex, { username: user.username, device: device || ex.device, lastSeen: now, active: true, lastError: '' });
+      writeRow_(SH.PUSH, ex._row, ex);
+    } else {
+      append_(SH.PUSH, { token: t, username: user.username, device: device, createdAt: now, lastSeen: now, active: true, lastError: '' });
+    }
+    log_(user.username, 'PUSH_SUBSCRIBE', '', device);
+  } finally { lock.releaseLock(); }
+  return { ok: true, ready: pushReady_() };
+}
+
+/** ยกเลิกแจ้งเตือนบนอุปกรณ์นี้ (ใช้ได้แม้หมดเวลาเข้าสู่ระบบแล้ว — ผู้ถือ token เท่านั้นที่รู้ค่า) */
+function pushUnsubscribe(fcmToken) {
+  const t = String(fcmToken || '').trim();
+  if (!t) return { ok: true };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    readAll_(SH.PUSH).filter(x => x.token === t).forEach(x => { x.active = false; writeRow_(SH.PUSH, x._row, x); });
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+
+/** ส่งข้อความทดสอบถึงอุปกรณ์ของผู้ใช้เอง */
+function pushTest(token, fcmToken) {
+  const user = auth_(token, ['ADMIN', 'RM', 'DEPT']);
+  const me = String(user.username).toLowerCase();
+  const targets = pushTargets_(u => String(u.username).toLowerCase() === me)
+    .filter(t => !fcmToken || t.token === fcmToken);
+  if (!targets.length) throw new Error('อุปกรณ์นี้ยังไม่ได้ลงทะเบียนรับแจ้งเตือน');
+  if (!pushReady_()) throw new Error('ผู้ดูแลระบบยังไม่ได้ตั้งค่ากุญแจ Firebase ในระบบ');
+  return sendPush_(targets, { title: '🔔 ทดสอบการแจ้งเตือน', body: 'อุปกรณ์นี้รับแจ้งเตือนจากระบบบริหารความเสี่ยงได้แล้ว', tag: 'test' });
+}
+
+/** ประกาศจากคณะกรรมการ (ADMIN/RM) — target: ALL | DEPT | RM */
+function pushBroadcast(token, d) {
+  const user = auth_(token, ['ADMIN', 'RM']);
+  d = d || {};
+  const title = clean_(d.title).slice(0, 60), body = clean_(d.body).slice(0, 200);
+  if (!title || !body) throw new Error('กรุณากรอกหัวข้อและข้อความ');
+  const tg = String(d.target || 'ALL').toUpperCase();
+  const targets = pushTargets_(u => tg === 'ALL' || (tg === 'DEPT' && u.role === 'DEPT') || (tg === 'RM' && isRmRole_(u)));
+  if (!targets.length) throw new Error('ยังไม่มีอุปกรณ์ในกลุ่มนี้ที่เปิดรับแจ้งเตือน');
+  const r = sendPush_(targets, { title: '📢 ' + title, body: body, tag: 'news-' + Date.now() });
+  log_(user.username, 'PUSH_BROADCAST', tg, title + ' → ' + JSON.stringify(r));
+  return r;
+}
+
+/* ---------- เมนูผู้ดูแล ---------- */
+function uiSetFcmKey() {
+  requireOwner_();
+  const ui = SpreadsheetApp.getUi();
+  const has = !!fcmCred_();
+  const p = ui.prompt('ตั้งค่า Web Push (กุญแจบัญชีบริการ Firebase)',
+    (has ? 'มีกุญแจอยู่แล้ว — วางกุญแจใหม่เพื่อแทนที่ หรือพิมพ์ DELETE เพื่อลบ\n\n' : '') +
+    'Firebase Console → ⚙️ Project settings → Service accounts → Generate new private key\n' +
+    'เปิดไฟล์ .json ที่ได้ แล้วคัดลอกข้อความทั้งหมดมาวางที่นี่ (กุญแจเก็บใน Script Properties ไม่แสดงในชีต)', ui.ButtonSet.OK_CANCEL);
+  if (p.getSelectedButton() !== ui.Button.OK) return;
+  const v = p.getResponseText().trim();
+  const props = PropertiesService.getScriptProperties();
+  if (v.toUpperCase() === 'DELETE') { props.deleteProperty('FCM_SERVICE_ACCOUNT'); CacheService.getScriptCache().remove('fcm_at'); ui.alert('ลบกุญแจแล้ว'); return; }
+  let j;
+  try { j = JSON.parse(v); } catch (e) { ui.alert('อ่านกุญแจไม่ได้ — ต้องคัดลอกข้อความทั้งไฟล์ .json ตั้งแต่ { ถึง }'); return; }
+  if (j.type !== 'service_account' || !j.private_key || !j.client_email || !j.project_id) { ui.alert('ไฟล์นี้ไม่ใช่กุญแจบัญชีบริการ (service account) ของ Firebase'); return; }
+  props.setProperty('FCM_SERVICE_ACCOUNT', JSON.stringify({ type: j.type, project_id: j.project_id, client_email: j.client_email, private_key: j.private_key }));
+  CacheService.getScriptCache().remove('fcm_at');
+  try { fcmAccessToken_(); } catch (e) { ui.alert('บันทึกแล้ว แต่ขอสิทธิ์ Firebase ไม่สำเร็จ:\n' + e.message); return; }
+  log_('admin', 'SET_FCM_KEY', j.project_id, j.client_email);
+  ui.alert('✅ บันทึกกุญแจ Firebase แล้ว (โปรเจกต์ ' + j.project_id + ')\nให้ผู้ใช้กดปุ่ม 🔔 บนหน้าเว็บเพื่อเปิดรับแจ้งเตือน');
+}
+
+function pushTestAdmins() {
+  requireOwner_();
+  try {
+    const t = pushTargets_(u => u.role === 'ADMIN');
+    if (!t.length) { safeAlert_('ยังไม่มีอุปกรณ์ของ ADMIN ที่เปิดรับแจ้งเตือน — เข้าสู่ระบบบนหน้าเว็บแล้วกดปุ่ม 🔔 ก่อน'); return; }
+    const r = sendPush_(t, { title: '🔔 ทดสอบจากเมนูผู้ดูแล', body: 'Web Push ทำงานปกติ', tag: 'test' });
+    safeAlert_('ส่งสำเร็จ ' + r.sent + ' เครื่อง • ไม่สำเร็จ ' + r.failed + ' • ปิด token ที่หมดอายุ ' + r.removed);
+  } catch (e) { safeAlert_('❌ ' + e.message); }
 }

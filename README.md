@@ -80,3 +80,39 @@ Settings → Pages → **Custom domain** เช่น `rm.โรงพยาบ�
 - ฟังก์ชันผู้ดูแล (setup, นำเข้าข้อมูล, ตั้งค่า API key, trigger) ใช้ได้เฉพาะเจ้าของระบบจากเมนูในชีต
 - ข้อมูลที่ต้องล็อกอิน (ทะเบียนเต็ม, RCA, รายงาน) ตรวจสิทธิ์ด้วย token ทุกคำขอ; ทะเบียนสาธารณะปิดบัง HN/ชื่อบุคคล
 - หน้าเว็บตั้ง `noindex` ไม่ให้เครื่องมือค้นหาเก็บเข้าดัชนี
+
+## แจ้งเตือน Web Push (Firebase Cloud Messaging)
+
+ส่งแจ้งเตือนถึงมือถือ/คอมพิวเตอร์ของ ADMIN, ทีม RM และหัวหน้าแผนก — ฟรี ไม่มีค่าใช้จ่าย
+
+| เหตุการณ์ | ADMIN / RM | หัวหน้าแผนกที่ต้องแก้ไข |
+| --- | --- | --- |
+| รายงานใหม่ | ทุกฉบับ | เฉพาะแผนกตน |
+| Sentinel (G–I, 5) | แจ้งด่วน ค้างบนจอ | แจ้งด่วน |
+| สรุปงานค้าง 07:00 น. | ทั้ง รพ. | เฉพาะแผนกตน |
+| สถานะ IR เปลี่ยน | — | ✅ |
+| ประกาศ (ADMIN/RM ส่งจากปุ่ม 🔔) | ✅ | ✅ |
+
+ข้อความแจ้งเตือนไม่มี HN ชื่อบุคคล หรือรายละเอียดเหตุการณ์ เปิด/ปิดแต่ละชนิดได้ในชีต Settings (`PUSH_*`)
+
+### ไฟล์ที่เกี่ยวข้อง
+
+| ไฟล์ | หน้าที่ |
+| --- | --- |
+| `firebase-messaging-sw.js` | service worker รับแจ้งเตือน (ไม่ต้องแก้) |
+| `manifest.webmanifest`, `icon-*.png`, `badge-72.png` | ทำให้เพิ่มเป็นแอปบนหน้าจอโฮมได้ (จำเป็นสำหรับ iPhone) |
+| `config.js` → `window.RM_PUSH` | ค่า Firebase ฝั่งเว็บ (เปิดเผยได้) |
+| Script Properties → `FCM_SERVICE_ACCOUNT` | กุญแจส่งแจ้งเตือน (ลับ) — ตั้งจากเมนูในชีต ห้ามใส่ใน GitHub |
+
+### ตั้งค่า (ครั้งเดียว)
+
+1. **สร้างโปรเจกต์ Firebase** — [console.firebase.google.com](https://console.firebase.google.com) → Add project (ปิด Google Analytics ได้) → แผน Spark (ฟรี)
+2. **เพิ่มเว็บแอป** — ⚙️ Project settings → General → Your apps → `</>` Web → ตั้งชื่อ (ไม่ต้องติ๊ก Hosting) → คัดลอกค่า `firebaseConfig`
+3. **สร้าง VAPID key** — Project settings → Cloud Messaging → Web configuration → Web Push certificates → **Generate key pair** → คัดลอก Key pair
+4. **ใส่ค่าใน `config.js`** — `window.RM_PUSH = { apiKey, authDomain, projectId, messagingSenderId, appId, vapidKey }`
+5. **สร้างกุญแจบัญชีบริการ** — Project settings → Service accounts → **Generate new private key** → ได้ไฟล์ `.json` (เก็บเป็นความลับ)
+6. **อัปเดต Apps Script** — วาง `Code.gs` ใหม่ → บันทึก → เมนูในชีต **ระบบความเสี่ยง HA → 1) ติดตั้งระบบ** (สร้างชีต PushTokens + ค่าตั้ง PUSH_*) → **ทำให้ใช้งานได้ → จัดการ → แก้ไข → เวอร์ชันใหม่**
+7. **ใส่กุญแจ** — เมนู **ตั้งค่า Web Push (กุญแจ Firebase)** → เปิดไฟล์ `.json` ด้วย Notepad คัดลอกทั้งหมดมาวาง → ระบบทดสอบขอสิทธิ์ให้ทันที แล้วลบไฟล์ `.json` ออกจากเครื่อง
+8. **ทดสอบ** — เปิดเว็บ → เข้าสู่ระบบ ADMIN → กด 🔔 → เปิดการแจ้งเตือน → ส่งทดสอบ
+
+**iPhone/iPad (iOS 16.4+)**: ต้องเปิดเว็บใน Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม → เปิดจากไอคอน → เข้าสู่ระบบ → 🔔 จึงจะรับแจ้งเตือนได้
