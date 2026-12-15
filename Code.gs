@@ -187,7 +187,7 @@ const DEFAULT_SETTINGS = [
   ['PUBLIC_MASK', 'TRUE', 'ทะเบียนสาธารณะ: ปิดบัง HN/ชื่อบุคคลในรายละเอียด (แนะนำ TRUE)'],
   ['AI_ENABLED', 'TRUE', 'เปิดใช้ AI (Claude) ช่วยวิเคราะห์ RCA — TRUE/FALSE (API key ตั้งที่เมนู ไม่เก็บในชีต)'],
   ['AI_MODEL', 'claude-sonnet-5-5', 'รุ่นโมเดล Claude ที่ใช้'],
-  ['AI_MAX_TOKENS', '4000', 'ความยาวคำตอบสูงสุดของ AI (tokens)'],
+  ['AI_MAX_TOKENS', '10000', 'เพดานความยาวคำตอบของ AI (tokens) — RCA ใช้อย่างน้อย 10000 เสมอ, จ่ายตามที่ใช้จริง'],
   ['AI_HOURLY_LIMIT', '30', 'จำนวนครั้งเรียก AI สูงสุดต่อชั่วโมงทั้งระบบ (คุมค่าใช้จ่าย)'],
   ['AI_SIMILAR_DAYS', '365', 'ดึงเหตุการณ์ที่คล้ายกันย้อนหลังกี่วันไปให้ AI ประกอบการวิเคราะห์'],
   ['PUSH_ENABLED', 'TRUE', 'เปิดใช้ Web Push แจ้งเตือนบนมือถือ/คอมพิวเตอร์ — TRUE/FALSE (กุญแจ Firebase ตั้งที่เมนู ไม่เก็บในชีต)'],
@@ -1333,7 +1333,7 @@ function aiSystemPrompt_(lists) {
     '- มาตรการต้องปฏิบัติได้จริงในโรงพยาบาลขนาดกลางของไทย ระบุผู้รับผิดชอบเป็นแผนกจากรายการที่ให้',
     '- แนวทาง/มาตรฐานอ้างอิงเฉพาะที่มีอยู่จริงและเป็นที่รู้จัก (เช่น 2P Safety Goals ของ สรพ., มาตรฐาน HA หมวด II-6 ระบบยา, แนวทาง High Alert Drugs, ISMP, WHO) ห้ามแต่งเลขที่เอกสารหรือ URL ถ้าไม่แน่ใจให้บอกว่าควรตรวจสอบแนวทางของโรงพยาบาล',
     '- ถ้าระดับความรุนแรงที่รายงานดูไม่สอดคล้องกับเหตุการณ์ ให้ระบุใน severityCheck (ถ้าสอดคล้องให้เป็นสตริงว่าง)',
-    '- ตอบเป็นภาษาไทย กระชับ',
+    '- ตอบเป็นภาษาไทย กระชับ: timeline ไม่เกิน 8 บรรทัด, rootCauses ไม่เกิน 4 ข้อ, actions ไม่เกิน 6 ข้อ, guidelines ไม่เกิน 3 ข้อ, questionsToVerify ไม่เกิน 5 ข้อ, rationale แต่ละข้อไม่เกิน 1–2 ประโยค',
     '',
     'ตอบกลับเป็น JSON object เดียวเท่านั้น ไม่มีข้อความอื่นนอก JSON ตามโครงสร้างนี้:',
     '{',
@@ -1504,7 +1504,8 @@ function aiAnalyzeRCA(token, irNo, notes) {
   aiQuota_(s);
   const lists = lists_();
   const ctx = aiBuildPrompt_(inc, all, s, notes);
-  const r = callClaude_(aiSystemPrompt_(lists), ctx.prompt, s);
+  // ภาษาไทยใช้ token มากกว่าอังกฤษ ~2–3 เท่า → RCA ต้องการเพดานสูง (จ่ายตามที่ใช้จริง ไม่ใช่ตามเพดาน)
+  const r = callClaude_(aiSystemPrompt_(lists), ctx.prompt, s, Math.max(10000, Number(s.AI_MAX_TOKENS) || 0));
   const out = aiNormalize_(aiParseJson_(r.text, r.stop), lists);
   log_(user.username, 'AI_RCA', inc.irNo, r.model + ' in:' + (r.usage.input_tokens || 0) + ' out:' + (r.usage.output_tokens || 0));
   out.model = r.model;
@@ -2849,7 +2850,7 @@ function aiSuggestReport(d) {
     '\n\nระดับความรุนแรง:\n' + sev + '\n\nประเภทผู้ป่วย: ' + clean_(d.patientType) + '\nสถานที่: ' + clean_(d.location) +
     '\nรายละเอียดเหตุการณ์ (ลบข้อมูลระบุตัวตนแล้ว):\n' + text + (d.immediateAction ? '\nการแก้ไขเบื้องต้น: ' + deidentify_(clean_(d.immediateAction)).slice(0, 500) : '') +
     '\n\nตอบ JSON: {"eventTypes":["..."],"riskCategory":"...","severity":"รหัสระดับ","safetyGoal":"...","reason":"เหตุผลสั้น ๆ 1–2 ประโยคภาษาไทย","needsMoreInfo":"ข้อมูลที่ควรเขียนเพิ่ม (ถ้ามี)"}';
-  const r = callClaude_(system, prompt, s, 700);
+  const r = callClaude_(system, prompt, s, 1500);
   const o = aiParseJson_(r.text, r.stop);
   const pick = (v, list) => list.indexOf(String(v || '').trim()) >= 0 ? String(v).trim() : '';
   const ev = (Array.isArray(o.eventTypes) ? o.eventTypes : [o.eventTypes]).map(v => pick(v, L['ประเภทเหตุการณ์'] || [])).filter(Boolean).slice(0, 3);
@@ -2930,7 +2931,7 @@ function aiMonthlySummary(token, yearBE, month, force) {
     '\n\nตอบ JSON: {"summary":"ภาพรวม 3–5 ประโยค","themes":[{"title":"ประเด็น","count":จำนวน,"irNos":["No.xxxx"],"insight":"ข้อสังเกตเชิงระบบ"}],' +
     '"emerging":["ความเสี่ยงที่เริ่มเห็นแนวโน้ม"],"actions":[{"action":"ข้อเสนอเชิงระบบที่ทำได้จริง","strength":"Strong/Intermediate/Weak","owner":"หน่วยงาน/ทีมที่ควรรับผิดชอบ"}],' +
     '"positive":["สิ่งที่ทำได้ดี เช่น การรายงาน near miss"]} — themes 3–6 ข้อ actions 3–5 ข้อ เน้น Strong/Intermediate';
-  const r = callClaude_(system, prompt, s, Math.max(2500, Number(s.AI_MAX_TOKENS) || 4000));
+  const r = callClaude_(system, prompt, s, Math.max(8000, Number(s.AI_MAX_TOKENS) || 0));
   const o = aiParseJson_(r.text, r.stop);
   const valid = {}; rows.forEach(x => valid[normIr_(x.irNo)] = x.irNo);
   const result = {
