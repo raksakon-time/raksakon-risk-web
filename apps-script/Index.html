@@ -212,7 +212,10 @@ tr.click{cursor:pointer}tr.click:hover td{background:#F3F8F8}
 .paper h3{font-family:'Prompt',sans-serif;font-size:16px;margin:18px 0 8px;color:var(--navy)}
 .rt-wrap{overflow:auto}
 table.rt,table.kvt{border-collapse:collapse;width:100%;font-size:14px}
-table.rt th,table.rt td,table.kvt th,table.kvt td{border:1px solid #CBD5D7;padding:6px 8px;vertical-align:top;text-align:left;white-space:normal;position:static;word-break:break-word}
+table.rt th,table.rt td,table.kvt th,table.kvt td{border:1px solid #CBD5D7;padding:6px 8px;vertical-align:top;text-align:left;white-space:normal;position:static;word-break:normal;overflow-wrap:break-word}
+table.rt td.nw{white-space:nowrap}table.rt.auto{table-layout:auto}
+table.rt.wide{font-size:12px}table.rt.wide th,table.rt.wide td{padding:5px}
+table.rt td.over{color:#B42318;font-weight:600}
 table.rt th{background:#E6F3F2;color:#102A2E;font-weight:600}
 table.rt tfoot td{background:#F3F6F6;font-weight:700}
 table.rt.num td:not(:first-child),table.rt.num th:not(:first-child){text-align:right}
@@ -231,6 +234,7 @@ table.kvt td{white-space:pre-wrap}
   .rt-wrap{overflow:visible}
   table.rt,table.kvt{font-size:10.5pt}
   table.rt th,table.rt td,table.kvt th,table.kvt td{padding:3px 5px}
+  table.rt.wide{font-size:9pt}table.rt.wide th,table.rt.wide td{padding:2px 4px}
   thead{display:table-header-group}tfoot{display:table-row-group}
   tr{page-break-inside:avoid}h3{page-break-after:avoid}
   .pb{border:0;margin:0;page-break-after:always}
@@ -2157,9 +2161,23 @@ function runReport() {
     setTimeout(function () { $('#rpBar').scrollIntoView({ behavior: 'smooth' }); }, 50);
   }, function (e) { msg($('#rpMsg'), 'err', esc(e.message)); }).then(function () { $('#btnRp').disabled = false; });
 }
-function cell(v, numeric) {
+function cell(v, numeric, nw) {
   var z = numeric && (v === 0 || v === '0');
-  return '<td' + (z ? ' class="z"' : '') + '>' + esc(v === null || v === undefined ? '' : v) + '</td>';
+  var cls = [z ? 'z' : v === 'เกิน' ? 'over' : '', nw ? 'nw' : ''].filter(Boolean).join(' ');
+  return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(v === null || v === undefined ? '' : v) + '</td>';
+}
+/* ตารางหลายคอลัมน์ที่ไม่ได้กำหนดความกว้าง: ประมาณจากความยาวข้อความ เพื่อไม่ให้คอลัมน์สั้นถูกบีบจนตัวอักษรเรียงลงทีละตัว */
+function autoWidths(sec) {
+  if (sec.numeric || sec.columns.length < 7 || !sec.rows.length) return null;
+  var w = sec.columns.map(function (c, j) {
+    var lens = sec.rows.slice(0, 300).map(function (r) { return String(r[j] == null ? '' : r[j]).length; }).sort(function (a, b) { return a - b; });
+    var p90 = lens[Math.floor(lens.length * 0.9)] || 0, avg = lens.reduce(function (a, b) { return a + b; }, 0) / lens.length;
+    var x = Math.max(Math.min(String(c).length, 12), Math.min(p90, 40));
+    if (avg > 25) x = Math.max(x, 32);
+    return Math.max(4, x);
+  });
+  var tot = w.reduce(function (a, b) { return a + b; }, 0);
+  return w.map(function (x) { return Math.round(x / tot * 1000) / 10; });
 }
 function renderReport(rep) {
   var now = new Date(), ts = now.getDate() + ' ' + MONTHS_FULL[now.getMonth()] + ' ' + (now.getFullYear() + 543) + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ' น.';
@@ -2168,10 +2186,13 @@ function renderReport(rep) {
     '<div class="dr">พิมพ์เมื่อ ' + esc(ts) + '<br>โดย ' + esc(USER ? USER.displayName : '') + '</div></div>';
   rep.sections.forEach(function (sec) {
     if (sec.type === 'table') {
-      h += (sec.title ? '<h3>' + esc(sec.title) + '</h3>' : '') + '<div class="rt-wrap"><table class="rt' + (sec.numeric ? ' num' : '') + '"' + (sec.widths ? ' style="table-layout:fixed"' : '') + '>' +
-        (sec.widths ? '<colgroup>' + sec.widths.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup>' : '') + '<thead><tr>' +
-        sec.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        (sec.rows.length ? sec.rows.map(function (r) { return '<tr>' + r.map(function (v) { return cell(v, sec.numeric); }).join('') + '</tr>'; }).join('')
+      // grow = คอลัมน์ข้อความยาวที่ขยายรับพื้นที่ที่เหลือ, nowrap = คอลัมน์สั้น (รหัส/วันที่/สถานะ) ไม่ตัดบรรทัด
+      var auto = sec.grow != null, ws = auto ? null : (sec.widths || autoWidths(sec)), wide = sec.columns.length >= 9, nw = {};
+      (sec.nowrap || []).forEach(function (i) { nw[i] = 1; });
+      h += (sec.title ? '<h3>' + esc(sec.title) + '</h3>' : '') + '<div class="rt-wrap"><table class="rt' + (sec.numeric ? ' num' : '') + (wide ? ' wide' : '') + (auto ? ' auto' : '') + '"' + (ws ? ' style="table-layout:fixed"' : '') + '>' +
+        (ws ? '<colgroup>' + ws.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup>' : '') + '<thead><tr>' +
+        sec.columns.map(function (c, j) { return '<th' + (auto && j === sec.grow ? ' style="min-width:' + (sec.growMin || 200) + 'px"' : '') + '>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        (sec.rows.length ? sec.rows.map(function (r) { return '<tr>' + r.map(function (v, j) { return cell(v, sec.numeric, nw[j] && v !== '' && v != null); }).join('') + '</tr>'; }).join('')
           : '<tr><td colspan="' + sec.columns.length + '" style="text-align:center;color:#888">ไม่มีข้อมูล</td></tr>') + '</tbody>' +
         (sec.foot ? '<tfoot><tr>' + sec.foot.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
     } else if (sec.type === 'kv') {

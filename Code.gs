@@ -1628,6 +1628,11 @@ function buildReport_(user, p) {
   const capaRows = list => list.map(a => [a.actionId, a.irNo || a.riskId || '', a.action, a.actionType, String(a.strength || '').split(' ')[0],
     a.ownerDept, a.ownerName, fmtD_(a.dueDate), a.status, fmtD_(a.completedAt), a.effectiveness]);
   const CAPA_COLS = ['ID', 'IR/Risk', 'มาตรการ', 'ประเภท', 'ระดับ', 'แผนก', 'ผู้รับผิดชอบ', 'กำหนด', 'สถานะ', 'วันที่เสร็จ', 'ประสิทธิผล'];
+  const CAPA_W = [6.5, 6.5, 27, 8, 7.5, 8.5, 8, 6.5, 7, 6.5, 8];            // % ความกว้างคอลัมน์ (รวม 100)
+  const CAPA_W12 = [6, 6, 25, 7.5, 7, 8, 7.5, 6.5, 7, 6.5, 7.5, 5.5];
+  // หน้าจอรุ่นใหม่: คอลัมน์สั้นไม่ตัดบรรทัด คอลัมน์ "มาตรการ" ขยายรับพื้นที่ที่เหลือ (widths ใช้กับหน้าจอรุ่นเก่า)
+  const CAPA_FMT = { grow: 2, growMin: 170, nowrap: [0, 1, 4, 7, 9] };
+  const CAPA_FMT12 = { grow: 2, growMin: 170, nowrap: [0, 1, 4, 7, 9, 11] };
   const today = startOfDay_(new Date());
 
   /* ---------- 1) ทะเบียนอุบัติการณ์ (ทั้งหมด / แยกเดือน / แยกประเภท) ---------- */
@@ -1715,7 +1720,7 @@ function buildReport_(user, p) {
         ['ความเห็น/ข้อเสนอแนะ', mtxt(r.reviewNote) || '-'], ['กำหนดแล้วเสร็จ', fmtD_(r.dueDate)], ['วันที่ปิดเรื่อง', fmtD_(r.closedAt) || '-']] });
       if (rca) sections.push(rcaKv_(rca, mask));
       else if (r.rcaRequired) sections.push({ type: 'text', title: 'การวิเคราะห์หาสาเหตุราก (RCA)', text: 'ระดับนี้ต้องทำ RCA — ยังไม่ได้บันทึก' });
-      if (acts.length) sections.push({ type: 'table', title: 'มาตรการแก้ไข/ป้องกัน (CAPA)', columns: CAPA_COLS, rows: capaRows(acts) });
+      if (acts.length) sections.push({ type: 'table', title: 'มาตรการแก้ไข/ป้องกัน (CAPA)', columns: CAPA_COLS, widths: CAPA_W, grow: CAPA_FMT.grow, growMin: CAPA_FMT.growMin, nowrap: CAPA_FMT.nowrap, rows: capaRows(acts) });
       sections.push({ type: 'sign' });
     });
     if (missing.length) sections.unshift({ type: 'text', text: 'ไม่พบหรือไม่มีสิทธิ์ดู: ' + missing.map(n => 'No.' + n).join(', ') });
@@ -1742,7 +1747,7 @@ function buildReport_(user, p) {
           ['แผนกที่ต้องแก้ไข', r.respDepts], ['สรุปเหตุการณ์', desc(r)]] });
         sections.push(rcaKv_(rcaMap[normIr_(r.irNo)], mask));
         const acts = capa.filter(a => normIr_(a.irNo) === normIr_(r.irNo));
-        if (acts.length) sections.push({ type: 'table', title: 'มาตรการแก้ไข/ป้องกัน', columns: CAPA_COLS, rows: capaRows(acts) });
+        if (acts.length) sections.push({ type: 'table', title: 'มาตรการแก้ไข/ป้องกัน', columns: CAPA_COLS, widths: CAPA_W, grow: CAPA_FMT.grow, growMin: CAPA_FMT.growMin, nowrap: CAPA_FMT.nowrap, rows: capaRows(acts) });
       });
     }
     return { title: 'รายงานการวิเคราะห์หาสาเหตุราก (RCA)', subtitle: [periodTxt, filtTxt()].filter(Boolean).join(' • '), orientation: 'landscape', sections: sections, hospital: s.HOSPITAL_NAME };
@@ -1763,7 +1768,7 @@ function buildReport_(user, p) {
       orientation: 'landscape', hospital: s.HOSPITAL_NAME, sections: [
         { type: 'table', title: 'สรุปรายแผนก', columns: ['แผนก', 'ทั้งหมด', 'เสร็จ', 'ยังไม่เสร็จ', 'เกินกำหนด', '% เสร็จ'], rows: dr, numeric: true,
           foot: ['รวม', sum(dr.map(r => r[1])), sum(dr.map(r => r[2])), sum(dr.map(r => r[3])), sum(dr.map(r => r[4])), pct(sum(dr.map(r => r[2])), sum(dr.map(r => r[1])))] },
-        { type: 'table', title: 'รายการมาตรการ (' + rows.length + ')', columns: CAPA_COLS.concat(['เกินกำหนด']), rows: capaRows(rows).map((x, i) => x.concat([over(rows[i]) ? 'เกิน' : ''])) }] };
+        { type: 'table', title: 'รายการมาตรการ (' + rows.length + ')', columns: CAPA_COLS.concat(['เกินกำหนด']), widths: CAPA_W12, grow: CAPA_FMT12.grow, growMin: CAPA_FMT12.growMin, nowrap: CAPA_FMT12.nowrap, rows: capaRows(rows).map((x, i) => x.concat([over(rows[i]) ? 'เกิน' : ''])) }] };
   }
 
   /* ---------- 6) ตัวชี้วัด ---------- */
