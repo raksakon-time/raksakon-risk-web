@@ -5,7 +5,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://www.gstatic.com/charts/loader.js"></script>
 <style id="pageStyle">@page{size:A4 landscape;margin:12mm 10mm}</style>
 <style>
 /* ===== Design tokens (ตามภาพอ้างอิง) ===== */
@@ -863,10 +862,44 @@ function initBoot(b, offline) {
   if (offline) msg($('#outboxBar'), 'warn', '📴 ออฟไลน์ — ยังกรอกและกดส่งรายงานได้ ระบบจะเก็บไว้ในเครื่องและส่งให้อัตโนมัติเมื่อมีสัญญาณ');
   else { flushOutbox(); if (TOKEN) pushResync(); }
 }
-api('getBootstrap').then(function (b) { initBoot(b, false); }).catch(function (e) {
+// เปิดหน้าเว็บทันทีด้วยค่าตั้งต้นที่เก็บไว้ในเครื่อง (รายการตัวเลือก/แผนก) แล้วตรวจกับเซิร์ฟเวอร์ตามมา
+function fillLists(b) {
+  $$('select[data-list]').forEach(function (s) { var v = s.value; s.innerHTML = opts(b.lists[s.dataset.list] || []); s.value = v; });
+  chips($('#cEvent'), b.lists['ประเภทเหตุการณ์'], 'eventTypes');
+  chips($('#cDept'), b.lists['แผนก'], 'respDepts');
+  renderSev();
+  var yrs = b.years.slice().reverse();
+  [['#dYear', false], ['#fYear', 'ทุกปี'], ['#rpYear', false], ['#pYear', 'ทุกปี']].forEach(function (x) { var el = $(x[0]), v = el.value; el.innerHTML = opts(yrs, v || yrs[0], x[1]); });
+  [['#fDept', 'ทุกแผนก'], ['#rpDept', 'ทุกแผนก'], ['#pDept', 'ทุกแผนก']].forEach(function (x) { var el = $(x[0]), v = el.value; el.innerHTML = opts(b.lists['แผนก'], v, x[1]); });
+  [['#rpCat', 'ทุกประเภท'], ['#pCat', 'ทุกประเภท']].forEach(function (x) { var el = $(x[0]), v = el.value; el.innerHTML = opts(b.lists['ประเภทความเสี่ยง'], v, x[1]); });
+}
+function refreshBoot(b) {
+  var old = B, sn = JSON.stringify(b);
+  lsSet('rmBoot', sn);
+  if (BOOT_OFFLINE) { BOOT_OFFLINE = false; $('#outboxBar').innerHTML = ''; renderOutbox(); }
+  if (JSON.stringify(old) === sn) return;
+  B = b;
+  var j = function (o) { return JSON.stringify([o.lists, o.years, o.severity]); };
+  if (j(old) !== j(b)) fillLists(b);
+  initAiSug(); initPdpaNote(); renderRpTypes();
+  $('#nav button[data-p="list"]').classList.toggle('hidden', b.publicRegister === false);
+  if (old.apiVersion !== b.apiVersion && !$('#p-manage').classList.contains('hidden')) showManage();
+}
+function bootApp() {
   var c = null; try { c = JSON.parse(lsGet('rmBoot') || 'null'); } catch (x) { c = null; }
-  if (c && isNetErr(e)) initBoot(c, true); else alert('โหลดระบบไม่สำเร็จ: ' + e.message);
-});
+  if (c && c.apiVersion && c.lists) {
+    initBoot(c, false);
+    api('getBootstrap').then(refreshBoot).catch(function (e) {
+      if (isNetErr(e)) { BOOT_OFFLINE = true; msg($('#outboxBar'), 'warn', '📴 ออฟไลน์ — ยังกรอกและกดส่งรายงานได้ ระบบจะเก็บไว้ในเครื่องและส่งให้อัตโนมัติเมื่อมีสัญญาณ'); }
+    });
+    return;
+  }
+  api('getBootstrap').then(function (b) { initBoot(b, false); }).catch(function (e) {
+    alert('โหลดระบบไม่สำเร็จ: ' + e.message);
+  });
+}
+// เริ่มหลังสคริปต์ทั้งหน้าโหลดครบ (initBoot ใช้ตัวแปร/ฟังก์ชันที่ประกาศไว้ท้ายไฟล์)
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp); else setTimeout(bootApp, 0);
 
 
 /* ---------------- Web Push (Firebase Cloud Messaging) ----------------
@@ -1521,8 +1554,9 @@ function phiWarn(hits) {
   };
 }
 function initAiSug() {
-  if (!(apiV() >= 5 && B.aiEnabled)) return;
-  $('#btnAiSug').classList.remove('hidden');
+  var on = apiV() >= 5 && B.aiEnabled;
+  $('#btnAiSug').classList.toggle('hidden', !on);
+  if (!on) return;
   $('#btnAiSug').onclick = function () {
     var f = $('#fReport'), b = this;
     if (f.description.value.replace(/\s/g, '').length < 15) return msg($('#aiSugBox'), 'err', 'กรุณาเขียนรายละเอียดเหตุการณ์ก่อน (อย่างน้อย 1–2 ประโยค)');
@@ -1710,15 +1744,39 @@ $('#btnTrack').onclick = function () {
 };
 
 /* ---------------- dashboard ---------------- */
-if (window.google && google.charts) {   // ออฟไลน์: ไม่มีกราฟ แต่หน้าอื่นใช้ได้
-  google.charts.load('current', { packages: ['corechart'] });
-  google.charts.setOnLoadCallback(function () { chartsReady = true; });
+// โหลด Google Charts เมื่อต้องวาดกราฟครั้งแรกเท่านั้น (ไม่บล็อกการเปิดหน้าเว็บ; ออฟไลน์ = ไม่มีกราฟ แต่หน้าอื่นใช้ได้)
+var CHARTS_Q = [], CHARTS_LOADING = false;
+function withCharts(cb) {
+  if (chartsReady) return cb();
+  CHARTS_Q.push(cb);
+  if (CHARTS_LOADING) return;
+  CHARTS_LOADING = true;
+  var sc = document.createElement('script');
+  sc.src = 'https://www.gstatic.com/charts/loader.js';
+  sc.onload = function () {
+    google.charts.load('current', { packages: ['corechart'] });
+    google.charts.setOnLoadCallback(function () { chartsReady = true; CHARTS_Q.splice(0).forEach(function (f) { try { f(); } catch (e) { } }); });
+  };
+  sc.onerror = function () { CHARTS_LOADING = false; CHARTS_Q = []; };
+  document.head.appendChild(sc);
 }
 $('#dYear').onchange = loadDash;
 var MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+// ภาพรวม: แสดงผลล่าสุดที่เก็บในเครื่องทันที (เป็นตัวเลขสรุป ไม่มีข้อมูลผู้ป่วย) แล้วโหลดข้อมูลใหม่มาแทน
 function loadDash() {
   if (!B) return;
-  api('getDashboard', $('#dYear').value).then(function (d) {
+  var yr = $('#dYear').value, dk = 'rmDash_' + yr, cd = null;
+  try { cd = JSON.parse(lsGet(dk) || 'null'); } catch (e) { cd = null; }
+  if (cd) renderDash(cd);
+  api('getDashboard', yr).then(function (d) {
+    var sd = JSON.stringify(d);
+    if (cd && sd === JSON.stringify(cd)) return;
+    lsSet(dk, sd);
+    if ($('#dYear').value === yr) renderDash(d);
+  }).catch(function (e) { if (!cd) alert(e.message); });
+}
+function renderDash(d) {
+  {
     var nm = 0, ms = 0; d.monthlyHarm['Near miss'].forEach(function (v) { nm += v; }); d.monthlyHarm['Miss'].forEach(function (v) { ms += v; });
     var severe = ['E', 'F', 'G', 'H', 'I', '3', '4', '5'].reduce(function (a, k) { return a + (d.bySeverity[k] || 0); }, 0);
     var sum = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
@@ -1738,8 +1796,8 @@ function loadDash() {
     }).join('');
     renderHeat(d.heatmap);
     var draw = function () { drawCharts(d); };
-    if (chartsReady) draw(); else if (window.google && google.charts) google.charts.setOnLoadCallback(draw);
-  }).catch(function (e) { alert(e.message); });
+    withCharts(draw);
+  }
 }
 function legend(items) {
   return '<div class="legend">' + items.map(function (x) { return '<div><i style="background:' + x[2] + '"></i>' + esc(x[0]) + '<b>' + x[1] + '</b></div>'; }).join('') + '</div>';
@@ -1848,9 +1906,19 @@ $$('.sub-tabs button').forEach(function (b) {
 /* ---------------- IR list ---------------- */
 $('#btnLoad').onclick = loadIR;
 $('#fQ').onkeydown = function (e) { if (e.key === 'Enter') loadIR(); };
+// ทะเบียน IR: จำผลล่าสุดไว้ในหน่วยความจำ (ไม่เก็บลงเครื่อง) → สลับแท็บ/กลับมาหน้าเดิมเห็นทันที แล้วอัปเดตตามมา
+var IR_MEMO = {};
 function loadIR() {
   var f = { year: $('#fYear').value, status: $('#fStatus').value, group: $('#fGroup').value, dept: $('#fDept').value, flag: $('#fFlag').value, q: $('#fQ').value };
+  var key = (USER ? USER.username : '') + JSON.stringify(f), memo = IR_MEMO[key];
+  if (memo) renderIRList(memo);
   api('getIncidents', TOKEN, f).then(function (r) {
+    IR_MEMO[key] = r;
+    if (!memo || JSON.stringify(memo) !== JSON.stringify(r)) renderIRList(r);
+  }).catch(function (e) { if (!memo) alert(e.message); });
+}
+function renderIRList(r) {
+  {
     $('#irCount').textContent = 'พบ ' + r.total + ' รายการ' + (r.total > r.rows.length ? ' (แสดง ' + r.rows.length + ')' : '');
     $('#irList').innerHTML = r.rows.length ? r.rows.map(function (x) {
       return '<div class="li" data-ir="' + esc(x.irNo) + '">' + sevDot(x.severity) + '<div class="mid"><div class="t">' + esc(x.irNo) + ' <span>· ' + esc(x.riskCategory) + '</span></div>' +
@@ -1860,7 +1928,7 @@ function loadIR() {
         (x.rcaMeeting && x.rcaRequired && !x.rcaDone ? '<span class="badge b-info">📅 นัด ' + esc(x.rcaMeeting) + '</span>' : '') + '</div></div>' +
         '<div class="end">' + statusBadge(x.status) + '<div class="due' + (x.overdue ? ' over' : '') + '">' + (x.overdue ? 'เกินกำหนด ' : 'กำหนด ') + esc(x.dueDate) + '</div></div></div>';
     }).join('') : '<div class="hint" style="text-align:center;padding:24px">ไม่พบรายการ</div>';
-  }).catch(function (e) { alert(e.message); });
+  }
 }
 $('#irList').onclick = function (e) { var li = e.target.closest('[data-ir]'); if (li) openIR(li.dataset.ir); };
 

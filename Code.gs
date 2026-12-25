@@ -298,6 +298,7 @@ function setup() {
   requireOwner_();
   const ss = ss_();
   Object.keys(SCHEMA).forEach(name => ensureSheet_(name, SCHEMA[name].map(c => c[1])));
+  dirtyAll_();
 
   // Lists
   let sh = ss.getSheetByName(SH.LISTS);
@@ -337,6 +338,7 @@ function setup() {
   if (!readAll_(SH.RITEM).length) DEFAULT_ROUND_ITEMS.forEach(x => append_(SH.RITEM, { group: x[0], item: x[1], active: true }));
 
   // ผู้ใช้ admin เริ่มต้น
+  dirtyAll_();
   const users = readAll_(SH.USERS);
   if (!users.length) {
     const tmp = 'admin' + Math.floor(1000 + Math.random() * 9000);
@@ -1039,6 +1041,7 @@ function migrateLegacy() {
     const sh = sheet_(SH.INC);
     sh.getRange(sh.getLastRow() + 1, 1, recs.length, SCHEMA.Incidents.length)
       .setValues(recs.map(r => toRow_('Incidents', r)));
+    dirty_(SH.INC);
   }
   log_('admin', 'MIGRATE', '', recs.length + ' rows');
   refreshReports_();
@@ -1135,22 +1138,86 @@ function suggestSafetyGoal_(eventTypes) {
 /* =========================================================================
  * 11) Utilities
  * ========================================================================= */
-function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
+/* ===== ชั้นแคชข้อมูล (เพิ่มความเร็ว) =====
+ * 1) MEMO_ : จำผลอ่านชีตไว้ภายในคำขอเดียว (Apps Script เริ่มใหม่ทุกคำขอ จึงไม่ค้างข้ามคำขอ)
+ * 2) CacheService : เก็บข้อมูลชีตแบบแบ่งก้อน ≤25,000 ตัวอักษร ใช้ร่วมทุกคำขอ อายุ 30 นาที
+ *    - ทุกชีตมี "เลขรุ่น" (dv_<ชีต>) เปลี่ยนทุกครั้งที่เขียนผ่าน append_/writeRow_ หรือแก้ในชีตด้วยมือ (onEdit)
+ *    - อ่านเลขรุ่นก่อนอ่านชีตเสมอ → ข้อมูลที่ได้ระหว่างมีคนเขียนพร้อมกันจะถูกเก็บใต้รุ่นเก่า ไม่ถูกนำมาใช้
+ *    - ถ้าแคชหาย/ถูกล้าง ระบบอ่านจากชีตตามปกติ (ช้าลงแต่ถูกต้อง) */
+const DC_TTL = 1800, DC_CHUNK = 25000;
+const DC_SKIP = ['AuditLog'];                       // ชีตที่เขียนบ่อยแต่แทบไม่อ่าน → ไม่แคช
+const MEMO_ = { sheets: {}, data: {}, vers: null, settings: null, lists: null };
+function ss_() { return MEMO_.ss || (MEMO_.ss = SpreadsheetApp.getActiveSpreadsheet()); }
 function sheet_(name) {
+  if (MEMO_.sheets[name]) return MEMO_.sheets[name];
   const sh = ss_().getSheetByName(name);
   if (!sh) throw new Error('ไม่พบชีต ' + name + ' — กรุณารัน setup() ก่อน');
-  return sh;
+  return (MEMO_.sheets[name] = sh);
+}
+function newVer_() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function dcVer_(name) {
+  const c = CacheService.getScriptCache();
+  if (!MEMO_.vers) { try { MEMO_.vers = c.getAll(Object.keys(SH).map(k => 'dv_' + SH[k])) || {}; } catch (e) { MEMO_.vers = {}; } }
+  let v = MEMO_.vers['dv_' + name];
+  if (!v) { v = newVer_(); try { c.put('dv_' + name, v, 21600); } catch (e) { /* ignore */ } MEMO_.vers['dv_' + name] = v; }
+  return v;
+}
+function dirty_(name) {
+  delete MEMO_.data[name];
+  if (name === SH.SET) MEMO_.settings = null;
+  if (name === SH.LISTS) MEMO_.lists = null;
+  if (DC_SKIP.indexOf(name) >= 0) return;
+  const v = newVer_();
+  if (MEMO_.vers) MEMO_.vers['dv_' + name] = v;
+  try { CacheService.getScriptCache().put('dv_' + name, v, 21600); } catch (e) { /* ignore */ }
+}
+function dirtyAll_() { Object.keys(SH).forEach(k => dirty_(SH[k])); MEMO_.sheets = {}; }
+/** simple trigger: แก้ข้อมูลในชีตด้วยมือ → ล้างแคชของชีตนั้นทันที */
+function onEdit(e) { try { dirty_(e.range.getSheet().getName()); } catch (x) { /* ignore */ } }
+function encCell_(v) { return v instanceof Date ? '\u0001' + v.getTime() : v; }
+function decCell_(v) { return typeof v === 'string' && v.charCodeAt(0) === 1 ? new Date(Number(v.slice(1))) : v; }
+function cacheGetBig_(key) {
+  try {
+    const c = CacheService.getScriptCache(), n = Number(c.get(key) || 0);
+    if (!n) return null;
+    const keys = []; for (let i = 0; i < n; i++) keys.push(key + '_' + i);
+    const m = c.getAll(keys); let s = '';
+    for (let i = 0; i < keys.length; i++) { if (m[keys[i]] == null) return null; s += m[keys[i]]; }
+    return JSON.parse(s);
+  } catch (e) { return null; }
+}
+function cachePutBig_(key, obj) {
+  try {
+    const s = JSON.stringify(obj), parts = {}; let n = 0;
+    for (let i = 0; i < s.length; i += DC_CHUNK) parts[key + '_' + (n++)] = s.slice(i, i + DC_CHUNK);
+    if (n > 300) return;                               // ใหญ่เกิน (≈7.5 ล้านตัวอักษร) → ไม่แคช
+    const c = CacheService.getScriptCache();
+    c.putAll(parts, DC_TTL); c.put(key, String(n), DC_TTL);
+  } catch (e) { /* ignore: แคชเต็ม/ผิดพลาด → อ่านจากชีตครั้งหน้า */ }
+}
+function readMatrix_(name) {
+  const sh = sheet_(name), last = sh.getLastRow(), w = SCHEMA[name].length, v = [], r = [];
+  if (last >= 2) sh.getRange(2, 1, last - 1, w).getValues().forEach((row, i) => { if (row[0] !== '' && row[0] !== null) { v.push(row); r.push(i + 2); } });
+  return { v: v, r: r };
+}
+function sheetMatrix_(name) {
+  if (MEMO_.data[name]) return MEMO_.data[name];
+  let m = null;
+  if (DC_SKIP.indexOf(name) < 0) {
+    const key = 'dc_' + name + '_' + SCHEMA[name].length + '_' + dcVer_(name);
+    const hit = cacheGetBig_(key);
+    if (hit && hit.v && hit.r) m = { v: hit.v.map(row => row.map(decCell_)), r: hit.r };
+    else { m = readMatrix_(name); cachePutBig_(key, { v: m.v.map(row => row.map(encCell_)), r: m.r }); }
+  } else m = readMatrix_(name);
+  return (MEMO_.data[name] = m);
 }
 function col_(schema, key) { return SCHEMA[schema].findIndex(c => c[0] === key) + 1; }
 
-function readAll_(name) {
-  const sh = sheet_(name);
-  const last = sh.getLastRow();
-  if (last < 2) return [];
+/** อ่านทั้งชีตเป็นอ็อบเจกต์ (ผ่านแคช) — fresh=true อ่านจากชีตโดยตรง • สร้างอ็อบเจกต์ใหม่ทุกครั้ง ผู้เรียกแก้ไขได้ไม่กระทบแคช */
+function readAll_(name, fresh) {
   const keys = SCHEMA[name].map(c => c[0]);
-  return sh.getRange(2, 1, last - 1, keys.length).getValues()
-    .map((r, i) => { const o = { _row: i + 2 }; keys.forEach((k, j) => o[k] = r[j]); return o; })
-    .filter(o => o[keys[0]] !== '' && o[keys[0]] !== null);
+  const m = fresh ? readMatrix_(name) : sheetMatrix_(name);
+  return m.v.map((r, i) => { const o = { _row: m.r[i] }; keys.forEach((k, j) => o[k] = r[j] === undefined ? '' : r[j]); return o; });
 }
 const TEXT_KEYS = ['hn', 'incidentTime', 'severity', 'irNo', 'month'];
 function toRow_(name, obj) {
@@ -1164,34 +1231,55 @@ function toRow_(name, obj) {
     return v;
   });
 }
-function append_(name, obj) { sheet_(name).appendRow(toRow_(name, obj)); }
+function append_(name, obj) { sheet_(name).appendRow(toRow_(name, obj)); dirty_(name); }
 function writeRow_(name, row, obj) {
   const keys = SCHEMA[name];
   sheet_(name).getRange(row, 1, 1, keys.length).setValues([toRow_(name, obj)]);
+  dirty_(name);
 }
 
 function settings_() {
-  const out = {};
-  DEFAULT_SETTINGS.forEach(r => out[r[0]] = r[1]);
-  const sh = ss_().getSheetByName(SH.SET);
-  if (sh && sh.getLastRow() > 1) {
-    sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(r => { if (r[0]) out[String(r[0]).trim()] = String(r[1]); });
+  if (!MEMO_.settings) {
+    const key = 'st_' + DEFAULT_SETTINGS.length + '_' + dcVer_(SH.SET);
+    let out = cacheGetBig_(key);
+    if (!out) {
+      out = {};
+      DEFAULT_SETTINGS.forEach(r => out[r[0]] = r[1]);
+      const sh = ss_().getSheetByName(SH.SET);
+      if (sh && sh.getLastRow() > 1) {
+        sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(r => { if (r[0]) out[String(r[0]).trim()] = String(r[1]); });
+      }
+      cachePutBig_(key, out);
+    }
+    MEMO_.settings = out;
   }
-  return out;
+  return Object.assign({}, MEMO_.settings);
 }
 function lists_() {
-  const sh = ss_().getSheetByName(SH.LISTS);
-  if (!sh || sh.getLastRow() < 2) return DEFAULT_LISTS;
-  const v = sh.getDataRange().getValues();
-  const out = {};
-  v[0].forEach((h, j) => { if (h) out[h] = v.slice(1).map(r => String(r[j]).trim()).filter(Boolean); });
-  Object.keys(DEFAULT_LISTS).forEach(k => { if (!out[k] || !out[k].length) out[k] = DEFAULT_LISTS[k]; });
-  return out;
+  if (!MEMO_.lists) {
+    const key = 'ls_' + dcVer_(SH.LISTS);
+    let out = cacheGetBig_(key);
+    if (!out) {
+      const sh = ss_().getSheetByName(SH.LISTS);
+      if (!sh || sh.getLastRow() < 2) out = DEFAULT_LISTS;
+      else {
+        const v = sh.getDataRange().getValues();
+        out = {};
+        v[0].forEach((h, j) => { if (h) out[h] = v.slice(1).map(r => String(r[j]).trim()).filter(Boolean); });
+        Object.keys(DEFAULT_LISTS).forEach(k => { if (!out[k] || !out[k].length) out[k] = DEFAULT_LISTS[k]; });
+      }
+      cachePutBig_(key, out);
+    }
+    MEMO_.lists = out;
+  }
+  return JSON.parse(JSON.stringify(MEMO_.lists));
 }
 
 function nextIrNo_() {
   const s = settings_();
-  const max = readAll_(SH.INC).reduce((m, r) => Math.max(m, irNum_(r.irNo)), 0);
+  // อ่านจากชีตโดยตรงเสมอ (ไม่ผ่านแคช) และอ่านเฉพาะคอลัมน์เลข IR — กันเลขซ้ำ
+  const sh = sheet_(SH.INC), last = sh.getLastRow();
+  const max = last < 2 ? 0 : sh.getRange(2, 1, last - 1, 1).getValues().reduce((m, r) => Math.max(m, irNum_(r[0])), 0);
   const n = Math.max(max + 1, Number(s.IR_START) || 1001);
   return (s.IR_PREFIX || 'No.') + n;
 }
@@ -3050,7 +3138,7 @@ function pdpaPurge_(s, now, dryRun) {
       const ts = sh.getRange(2, 1, last - 1, 1).getValues();
       let n = 0; while (n < ts.length && ts[n][0] instanceof Date && ts[n][0] < lcut) n++;   // บันทึกเรียงตามเวลา → ลบจากบนลงล่าง
       out.logs = n;
-      if (n && !dryRun) sh.deleteRows(2, n);
+      if (n && !dryRun) { sh.deleteRows(2, n); dirty_(SH.LOG); }
     }
   }
   if (!dryRun && (out.incidents || out.complaints || out.logs)) log_('system', 'PDPA_PURGE', '', 'IR ' + out.incidents + ', ข้อร้องเรียน ' + out.complaints + ', log ' + out.logs);
