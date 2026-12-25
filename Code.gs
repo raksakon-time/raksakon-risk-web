@@ -384,6 +384,9 @@ function addStatusValidation_() {
  * ========================================================================= */
 function getBootstrap() {
   const s = settings_();
+  return cachedResult_('boot', [API_VERSION, aiReady_(s), pushReady_(s)], () => getBootstrapCore_(s));
+}
+function getBootstrapCore_(s) {
   return {
     appName: APP_NAME,
     hospital: s.HOSPITAL_NAME,
@@ -472,7 +475,8 @@ function submitIncident(f) {
 }
 
 /** ติดตามสถานะรายงาน (แสดงเฉพาะข้อมูลที่ไม่ระบุตัวตนผู้ป่วย) */
-function trackIncident(irNo) {
+function trackIncident(irNo) { return cachedResult_('track', [normIr_(irNo)], () => trackIncidentCore_(irNo)); }
+function trackIncidentCore_(irNo) {
   const key = normIr_(irNo);
   const r = readAll_(SH.INC).find(x => normIr_(x.irNo) === key);
   if (!r) return null;
@@ -493,7 +497,8 @@ function trackIncident(irNo) {
 }
 
 /** Dashboard แบบสรุปตัวเลข (ไม่มีรายละเอียดเหตุการณ์/ข้อมูลผู้ป่วย) */
-function getDashboard(yearBE) {
+function getDashboard(yearBE) { return cachedResult_('dash', [String(yearBE || '')], () => getDashboardCore_(yearBE)); }
+function getDashboardCore_(yearBE) {
   const s = settings_();
   const all = readAll_(SH.INC);
   const years = yearsAvailable_(all);
@@ -578,6 +583,9 @@ function anyDept_(u, list) { const ds = deptsOf_(u); return splitList_(list).som
  * ========================================================================= */
 function getIncidents(token, filter) {
   const user = auth_(token);
+  return cachedResult_('irs', [user.role, user.dept, filter || {}], () => getIncidentsCore_(user, filter));
+}
+function getIncidentsCore_(user, filter) {
   filter = filter || {};
   const today = startOfDay_(new Date());
   const rcaSet = rcaDoneSet_();
@@ -1212,6 +1220,22 @@ function sheetMatrix_(name) {
   return (MEMO_.data[name] = m);
 }
 function col_(schema, key) { return SCHEMA[schema].findIndex(c => c[0] === key) + 1; }
+
+/** แคชผลลัพธ์ทั้งก้อนของ API ที่เรียกบ่อย (ภาพรวม/ทะเบียน/ติดตาม) — คีย์ผูกกับเลขรุ่นของทุกชีตข้อมูล + วันนี้
+ *  ข้อมูลชีตใดเปลี่ยน → คีย์เปลี่ยน → คำนวณใหม่อัตโนมัติ */
+const RC_DEPS = ['Incidents', 'RCA', 'CAPA', 'RiskRegister', 'Settings', 'Lists', 'Lessons', 'Census', 'Complaints', 'Rounds', 'AiSummaries'];
+function cachedResult_(name, parts, fn) {
+  let key;
+  try {
+    const sig = RC_DEPS.map(dcVer_).join('.') + '|' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd') + '|' + JSON.stringify(parts);
+    key = 'rc_' + name + '_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, sig, Utilities.Charset.UTF_8));
+  } catch (e) { return fn(); }
+  const hit = cacheGetBig_(key);
+  if (hit && Object.prototype.hasOwnProperty.call(hit, 'v')) return hit.v;
+  let v = fn(); v = v === undefined ? null : JSON.parse(JSON.stringify(v));
+  cachePutBig_(key, { v: v });
+  return v;
+}
 
 /** อ่านทั้งชีตเป็นอ็อบเจกต์ (ผ่านแคช) — fresh=true อ่านจากชีตโดยตรง • สร้างอ็อบเจกต์ใหม่ทุกครั้ง ผู้เรียกแก้ไขได้ไม่กระทบแคช */
 function readAll_(name, fresh) {
@@ -1940,6 +1964,10 @@ function publicGuard_(s) {
 }
 
 function getPublicIncidents(f) {
+  publicGuard_(settings_());
+  return cachedResult_('pub', [f || {}], () => getPublicIncidentsCore_(f));
+}
+function getPublicIncidentsCore_(f) {
   const s = settings_();
   const mask = publicGuard_(s);
   f = f || {};
@@ -2408,7 +2436,8 @@ function getAnalytics(token, yearBE) {
   auth_(token, ['ADMIN', 'RM']);
   return analyticsCore_(yearBE);
 }
-function analyticsCore_(yearBE) {
+function analyticsCore_(yearBE) { return cachedResult_('ana', [String(yearBE || '')], () => analyticsCoreRaw_(yearBE)); }
+function analyticsCoreRaw_(yearBE) {
   const s = settings_();
   const all = readAll_(SH.INC);
   const years = yearsAvailable_(all);
