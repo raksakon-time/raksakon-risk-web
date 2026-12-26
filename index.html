@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script src="config.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style id="pageStyle">@page{size:A4 landscape;margin:12mm 10mm}</style>
 <style>
 /* ===== Design tokens (ตามภาพอ้างอิง) ===== */
@@ -26,10 +26,10 @@
   --r:20px; --sh:0 10px 30px rgba(42,60,118,.08); --sh2:0 4px 14px rgba(42,60,118,.06);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Sarabun',sans-serif;font-size:16.5px;font-weight:400;line-height:1.5}
-/* หัวข้อ/ปุ่ม/ป้าย = Prompt • เนื้อหา/ฟอร์ม = Sarabun (ฟอนต์สารบรรณ) */
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans Thai',sans-serif;font-size:16.5px;font-weight:400;line-height:1.5}
+/* หัวข้อ/ปุ่ม/ป้าย = Kanit • เนื้อหา/ฟอร์ม = Noto Sans Thai */
 .brand .t1,.pg h1,.card h2,.card h3,.secH h2,.secH .no,.mhead h2,.btn,nav#nav button,.seg button,.badge,.pill,.li .t,.stat .n,.kend .kv2,
-.tk-top h3,.tk-bot .big,.conf h3,.kno,.dot,.legend b,details.filters summary,th,.rtype b,.ai h4,.paper h1{font-family:'Prompt',sans-serif}
+.tk-top h3,.tk-bot .big,.conf h3,.kno,.dot,.legend b,details.filters summary,th,.rtype b,.ai h4,.paper h1{font-family:'Kanit',sans-serif}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .hidden{display:none!important}
 
@@ -214,11 +214,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:#F4F6FB}
 .rtype.on{border-color:var(--navy);background:#F3F5FB}.rtype.on .ri{background:var(--navy);color:#fff}
 .rpbar{position:sticky;top:8px;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 @media(min-width:900px){.rpbar{top:76px}}
-.paper{background:#fff;border-radius:var(--r);padding:28px;box-shadow:var(--sh);font-family:'Sarabun',sans-serif;font-size:15.5px;color:#111}
+.paper{background:#fff;border-radius:var(--r);padding:28px;box-shadow:var(--sh);font-family:'Noto Sans Thai',sans-serif;font-size:15.5px;color:#111}
 .doc-head{display:flex;gap:16px;align-items:flex-start;border-bottom:2px solid var(--navy);padding-bottom:10px;margin-bottom:14px}
 .doc-head .hh{font-size:15px;color:#444}.paper h1{margin:2px 0;font-size:21px;color:var(--navy)}
 .doc-head .dr{margin-left:auto;text-align:right;font-size:13.5px;color:#555;white-space:nowrap}
-.paper h3{font-family:'Prompt',sans-serif;font-size:16px;margin:18px 0 8px;color:var(--navy)}
+.paper h3{font-family:'Kanit',sans-serif;font-size:16px;margin:18px 0 8px;color:var(--navy)}
 .rt-wrap{overflow:auto}
 table.rt,table.kvt{border-collapse:collapse;width:100%;font-size:14px}
 table.rt th,table.rt td,table.kvt th,table.kvt td{border:1px solid #CBD5D7;padding:6px 8px;vertical-align:top;text-align:left;white-space:normal;position:static;word-break:normal;overflow-wrap:break-word}
@@ -229,7 +229,7 @@ table.rt th{background:#E8EDF8;color:#1F2A4D;font-weight:600}
 table.rt tfoot td{background:#F3F6F6;font-weight:700}
 table.rt.num td:not(:first-child),table.rt.num th:not(:first-child){text-align:right}
 table.rt td.z{color:#B8BECF}
-table.kvt th{width:200px;background:#F3F6F6;font-weight:600;font-family:'Sarabun',sans-serif}
+table.kvt th{width:200px;background:#F3F6F6;font-weight:600;font-family:'Noto Sans Thai',sans-serif}
 table.kvt td{white-space:pre-wrap}
 .signs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:28px 0 8px;text-align:center;font-size:14.5px}
 .signs div{line-height:2.1}
@@ -313,7 +313,7 @@ input[type=checkbox]{border:0}
   nav#nav button.on{background:var(--infobg);color:var(--navy2)}
   .nbrand{display:flex;align-items:center;gap:10px;padding:0 4px 22px}
   .nbrand .lg-sym{width:42px;height:42px;flex:none}
-  .nbrand b{display:block;white-space:nowrap;font-family:'Prompt',sans-serif;font-weight:600;font-size:15px;color:var(--ink);line-height:1.25}
+  .nbrand b{display:block;white-space:nowrap;font-family:'Kanit',sans-serif;font-weight:600;font-size:15px;color:var(--ink);line-height:1.25}
   .nbrand small{display:block;font-size:13.5px;color:var(--mut)}
   .hdr{background:transparent;border-bottom:0;padding:26px 32px 0}
   .hdr .brand .logo,.hdr .brand>div:nth-child(2){display:none}
@@ -333,15 +333,15 @@ input[type=checkbox]{border:0}
 .pstate.ok .pi{background:var(--okbg)}.pstate.bad .pi{background:var(--badbg)}
 .steps-ios{margin:10px 0 0;padding-left:22px}.steps-ios li{margin-bottom:6px}
 .hintcard{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--infobg);border:1px solid #D5DDF0;border-radius:12px;padding:12px 14px;margin-bottom:14px}
-.hintcard b{font-family:'Prompt',sans-serif;font-weight:600}
+.hintcard b{font-family:'Kanit',sans-serif;font-weight:600}
 #toast{position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:60;width:min(440px,calc(100% - 24px));background:#fff;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:12px;box-shadow:0 10px 30px rgba(31,42,77,.18);padding:12px 14px;display:flex;gap:10px;align-items:flex-start;animation:up .22s ease}
 #toast.urgent{border-left-color:var(--coral)}
 @media(min-width:900px){#toast{left:auto;right:20px;top:auto;bottom:20px;transform:none}}
 .hintcard .acts{display:flex;gap:6px;margin-left:auto}
-#toast b{display:block;font-family:'Prompt',sans-serif;font-weight:600}#toast small{color:var(--ink2);white-space:pre-line;display:block}
+#toast b{display:block;font-family:'Kanit',sans-serif;font-weight:600}#toast small{color:var(--ink2);white-space:pre-line;display:block}
 
 /* ===== รอบ 1: ผู้ใช้ / QR / ติดตาม RCA / แจ้งผลกลับ ===== */
-.urole{font-family:'Prompt',sans-serif;font-weight:600;font-size:12.5px}
+.urole{font-family:'Kanit',sans-serif;font-weight:600;font-size:12.5px}
 .udept{display:flex;flex-wrap:wrap;gap:4px}.udept span{background:var(--soft);border-radius:6px;padding:1px 8px;font-size:13px}
 tr.off td{opacity:.5}
 .pwbox{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;letter-spacing:1px;background:var(--infobg);border:1px dashed var(--peri);border-radius:10px;padding:10px 14px;display:inline-block;user-select:all}
@@ -350,12 +350,12 @@ tr.off td{opacity:.5}
 .qrcard{border:1.5px dashed #9FB3B5;border-radius:14px;padding:16px 14px;text-align:center;background:#fff;break-inside:avoid;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .qrcard img.ql{width:64px;height:auto}
 .qrcard svg{width:200px;height:200px;margin:6px auto}
-.qrtitle{font-family:'Prompt',sans-serif;font-weight:600;font-size:16px;color:var(--navy2);margin:8px 0 2px;line-height:1.35}
-.qrdept{font-family:'Prompt',sans-serif;font-weight:600;font-size:21px;color:var(--ink)}
+.qrtitle{font-family:'Kanit',sans-serif;font-weight:600;font-size:16px;color:var(--navy2);margin:8px 0 2px;line-height:1.35}
+.qrdept{font-family:'Kanit',sans-serif;font-weight:600;font-size:21px;color:var(--ink)}
 .qrloc{color:var(--ink2);font-size:15px}.qrfoot{font-size:12.5px;color:var(--mut);margin-top:8px;line-height:1.5}
 #qrPrint{display:none}
 .trk-sec{border-top:1px solid var(--line);padding:16px 20px}
-.trk-sec h3{margin:0 0 10px;font-family:'Prompt',sans-serif;font-size:16px;font-weight:600}
+.trk-sec h3{margin:0 0 10px;font-family:'Kanit',sans-serif;font-size:16px;font-weight:600}
 .fbk{background:var(--infobg);border-radius:10px;padding:12px 14px;white-space:pre-line}
 .alist{list-style:none;margin:0;padding:0}.alist li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--soft)}.alist li:last-child{border:0}
 .alist .aic{flex:none;width:26px;text-align:center}.alist small{display:block;color:var(--mut)}
@@ -375,7 +375,7 @@ tr.off td{opacity:.5}
 /* ===== รอบ 2: วิเคราะห์ ===== */
 .anagrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px;margin-top:14px}
 .anagrid .card{margin:0}
-.lsvg{width:100%;height:auto;display:block;font-family:'Sarabun',sans-serif}
+.lsvg{width:100%;height:auto;display:block;font-family:'Noto Sans Thai',sans-serif}
 .lsvg text{font-size:11px;fill:#5B6B70}
 .lleg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--ink2);margin:4px 0 6px}.lleg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .lleg i.dash{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)!important;height:2px}
@@ -390,19 +390,19 @@ table.cens td{padding:4px 6px}
 
 /* ===== รอบ 3: ข้อร้องเรียน / บทเรียน / ตรวจเยี่ยม / second victim ===== */
 .lesic{width:42px;height:42px;border-radius:10px;background:var(--okbg);display:grid;place-items:center;font-size:20px;flex:none}
-.lsec{margin:0 0 14px}.lsec h3{font-family:'Prompt',sans-serif;font-size:15.5px;font-weight:600;margin:0 0 6px;color:var(--navy2)}.lsec p{margin:0;white-space:pre-line}
+.lsec{margin:0 0 14px}.lsec h3{font-family:'Kanit',sans-serif;font-size:15.5px;font-weight:600;margin:0 0 6px;color:var(--navy2)}.lsec p{margin:0;white-space:pre-line}
 .qbox{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:10px}
 .qopt{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;margin-top:8px;cursor:pointer;font-weight:400}
 .qopt input{margin-top:4px;width:auto;flex:none}.qopt span{flex:1;text-align:left}.qed .opt input[type=radio]{width:auto;flex:none}.qopt.right{border-color:var(--ok);background:var(--okbg)}.qopt.wrong{border-color:var(--bad);background:var(--badbg)}
 .qexp{margin-top:8px;font-size:14px;color:var(--ink2)}
 .ritem{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--soft);flex-wrap:wrap}
 .ritem .rt{flex:1;min-width:200px}.ritem .rbs{display:flex;gap:4px;flex:none}
-.rb{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;font-family:'Sarabun',sans-serif}
+.rb{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;font-family:'Noto Sans Thai',sans-serif}
 .rb.on.pass{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:600}.rb.on.fail{background:var(--badbg);border-color:var(--bad);color:var(--bad);font-weight:600}.rb.on.na{background:var(--soft);font-weight:600}
 .ritem input.rn{width:100%;margin-top:6px}
-.rgrp{font-family:'Prompt',sans-serif;font-weight:600;color:var(--navy2);margin:14px 0 2px;font-size:15px}
+.rgrp{font-family:'Kanit',sans-serif;font-weight:600;color:var(--navy2);margin:14px 0 2px;font-size:15px}
 .sbar{height:8px;border-radius:6px;background:var(--soft);overflow:hidden;min-width:80px}.sbar i{display:block;height:100%;background:var(--navy)}
-.cstat{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.cstat span{background:var(--soft);border-radius:8px;padding:6px 10px;font-size:14px}.cstat b{font-family:'Prompt',sans-serif}
+.cstat{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.cstat span{background:var(--soft);border-radius:8px;padding:6px 10px;font-size:14px}.cstat b{font-family:'Kanit',sans-serif}
 .svcard{border-left:4px solid var(--peri)}
 .qed{border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:10px}
 .qed .opt{display:flex;gap:8px;align-items:center;margin-top:6px}.qed .opt input[type=text]{flex:1}
@@ -444,7 +444,7 @@ nav#nav button.on:before{background:var(--coral)}
 }
 @media(min-width:1100px){
   nav#nav{background:var(--navy);border-radius:0;box-shadow:none;padding:24px 16px}
-  nav#nav button{color:#C9D2EA;border-radius:12px;font-family:'Prompt',sans-serif}
+  nav#nav button{color:#C9D2EA;border-radius:12px;font-family:'Kanit',sans-serif}
   nav#nav button:hover{background:rgba(255,255,255,.06);color:#fff}
   nav#nav button.on{background:rgba(255,255,255,.12);color:#fff;font-weight:500;position:relative}
   nav#nav button.on:before{display:block;content:'';position:absolute;left:6px;top:50%;width:4px;height:18px;margin-top:-9px;border-radius:2px;background:var(--coral)}
@@ -716,7 +716,7 @@ nav#nav button.on:before{background:var(--coral)}
       <button class="btn accent" id="btnRp" style="margin-top:14px;min-width:220px">แสดงรายงาน</button>
     </div>
     <div class="card rpbar hidden" id="rpBar">
-      <b id="rpTitle" style="font-family:Prompt;flex:1;min-width:180px"></b>
+      <b id="rpTitle" style="font-family:Kanit;flex:1;min-width:180px"></b>
       <button class="btn sm" id="btnPrint"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>พิมพ์ / PDF</button>
       <button class="btn sm sec" id="btnCsv">Excel (CSV)</button>
       <button class="btn sm sec hidden" id="btnSheet">Google Sheet</button>
@@ -1819,12 +1819,12 @@ function donut(parts, center, label) {
     off += len; return s;
   }).join('') : '';
   return '<svg viewBox="0 0 120 120" width="132" height="132" style="flex:none"><g transform="rotate(-90 60 60)"><circle cx="60" cy="60" r="' + r + '" fill="none" stroke="#EEF2F3" stroke-width="14"/>' + segs + '</g>' +
-    '<text x="60" y="60" text-anchor="middle" font-family="Prompt, sans-serif" font-size="20" font-weight="600" fill="#1F2A4D">' + esc(center) + '</text>' +
-    '<text x="60" y="78" text-anchor="middle" font-family="Prompt, sans-serif" font-size="10" fill="#5B6B70">' + esc(label) + '</text></svg>';
+    '<text x="60" y="60" text-anchor="middle" font-family="Kanit, sans-serif" font-size="20" font-weight="600" fill="#1F2A4D">' + esc(center) + '</text>' +
+    '<text x="60" y="78" text-anchor="middle" font-family="Kanit, sans-serif" font-size="10" fill="#5B6B70">' + esc(label) + '</text></svg>';
 }
 function topN(obj, n) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n || 99); }
 function drawCharts(d) {
-  var base = { fontName: 'Sarabun', fontSize: 13, legend: { position: 'top', textStyle: { color: '#34474C' } }, chartArea: { left: 40, right: 10, top: 40, bottom: 36 }, height: 280,
+  var base = { fontName: 'Noto Sans Thai', fontSize: 13, legend: { position: 'top', textStyle: { color: '#34474C' } }, chartArea: { left: 40, right: 10, top: 40, bottom: 36 }, height: 280,
     hAxis: { textStyle: { color: '#5B6B70' } }, vAxis: { textStyle: { color: '#5B6B70' }, gridlines: { color: '#EEF2F3' }, baselineColor: '#E3E8EA' }, bar: { groupWidth: '58%' } };
   var t = [['เดือน', 'คลินิก', 'ทั่วไป']]; MONTHS.forEach(function (m, i) { t.push([m, d.monthlyGroup['คลินิก'][i], d.monthlyGroup['ทั่วไป'][i]]); });
   new google.visualization.ColumnChart($('#chMonth')).draw(google.visualization.arrayToDataTable(t), Object.assign({}, base, { isStacked: true, colors: ['#2A3C76', '#FE696E'] }));
