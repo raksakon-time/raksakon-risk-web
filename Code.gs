@@ -187,7 +187,7 @@ const DEFAULT_SETTINGS = [
   ['PUBLIC_MASK', 'TRUE', 'ทะเบียนสาธารณะ: ปิดบัง HN/ชื่อบุคคลในรายละเอียด (แนะนำ TRUE)'],
   ['AI_ENABLED', 'TRUE', 'เปิดใช้ AI (Claude) ช่วยวิเคราะห์ RCA — TRUE/FALSE (API key ตั้งที่เมนู ไม่เก็บในชีต)'],
   ['AI_MODEL', 'claude-sonnet-5-5', 'รุ่นโมเดล Claude ที่ใช้'],
-  ['AI_MAX_TOKENS', '10000', 'เพดานความยาวคำตอบของ AI (tokens) — RCA ใช้อย่างน้อย 10000 เสมอ, จ่ายตามที่ใช้จริง'],
+  ['AI_MAX_TOKENS', '10000', 'เพดานความยาวคำตอบของ AI (tokens) — RCA ใช้อย่างน้อย 16000 เสมอ, จ่ายตามที่ใช้จริง'],
   ['AI_HOURLY_LIMIT', '30', 'จำนวนครั้งเรียก AI สูงสุดต่อชั่วโมงทั้งระบบ (คุมค่าใช้จ่าย)'],
   ['AI_SIMILAR_DAYS', '365', 'ดึงเหตุการณ์ที่คล้ายกันย้อนหลังกี่วันไปให้ AI ประกอบการวิเคราะห์'],
   ['PUSH_ENABLED', 'TRUE', 'เปิดใช้ Web Push แจ้งเตือนบนมือถือ/คอมพิวเตอร์ — TRUE/FALSE (กุญแจ Firebase ตั้งที่เมนู ไม่เก็บในชีต)'],
@@ -1445,20 +1445,21 @@ function aiSystemPrompt_(lists) {
     '- มาตรการต้องปฏิบัติได้จริงในโรงพยาบาลขนาดกลางของไทย ระบุผู้รับผิดชอบเป็นแผนกจากรายการที่ให้',
     '- แนวทาง/มาตรฐานอ้างอิงเฉพาะที่มีอยู่จริงและเป็นที่รู้จัก (เช่น 2P Safety Goals ของ สรพ., มาตรฐาน HA หมวด II-6 ระบบยา, แนวทาง High Alert Drugs, ISMP, WHO) ห้ามแต่งเลขที่เอกสารหรือ URL ถ้าไม่แน่ใจให้บอกว่าควรตรวจสอบแนวทางของโรงพยาบาล',
     '- ถ้าระดับความรุนแรงที่รายงานดูไม่สอดคล้องกับเหตุการณ์ ให้ระบุใน severityCheck (ถ้าสอดคล้องให้เป็นสตริงว่าง)',
-    '- ตอบเป็นภาษาไทย กระชับ: timeline ไม่เกิน 8 บรรทัด, rootCauses ไม่เกิน 4 ข้อ, actions ไม่เกิน 6 ข้อ, guidelines ไม่เกิน 3 ข้อ, questionsToVerify ไม่เกิน 5 ข้อ, rationale แต่ละข้อไม่เกิน 1–2 ประโยค',
+    '- ตอบเป็นภาษาไทย กระชับมาก เขียนเป็นวลีสั้น ไม่เกริ่นนำ ไม่ซ้ำความ: rootCauses ไม่เกิน 4 ข้อ, actions ไม่เกิน 5 ข้อ, timeline ไม่เกิน 6 บรรทัด, fiveWhys 3–5 ระดับ ระดับละ 1 บรรทัด, guidelines ไม่เกิน 3 ข้อ, questionsToVerify ไม่เกิน 4 ข้อ, lessons ไม่เกิน 3 ข้อ, rationale/point แต่ละข้อไม่เกิน 1 ประโยค',
+    '- ความยาวรวมของคำตอบไม่ควรเกินประมาณ 1,500 คำ',
     '',
     'ตอบกลับเป็น JSON object เดียวเท่านั้น ไม่มีข้อความอื่นนอก JSON ตามโครงสร้างนี้:',
     '{',
     '  "summary": "สรุปเหตุการณ์ 1-2 ประโยค",',
-    '  "timeline": "ลำดับเหตุการณ์ทีละบรรทัด",',
     '  "rootCategories": ["เลือกจาก: ' + ROOT_CATEGORIES.join(' | ') + '"],',
-    '  "fiveWhys": "ทำไม 1: ... \\nทำไม 2: ... (3-5 ระดับ)",',
     '  "rootCauses": [{"cause": "สาเหตุราก", "rationale": "เหตุผล/หลักฐานจากข้อมูล"}],',
-    '  "contributing": "ปัจจัยเอื้อ เช่น ภาระงาน เวลา การสื่อสาร สภาพแวดล้อม",',
-    '  "questionsToVerify": ["คำถามที่ทีมควรตรวจสอบเพิ่ม"],',
     '  "actions": [{"action": "มาตรการ", "actionType": "เลือกจาก: ' + CAPA_TYPES.join(' | ') + '", "strength": "Strong | Intermediate | Weak", "ownerDept": "แผนกจากรายการ", "rationale": "ทำไมมาตรการนี้แก้สาเหตุราก"}],',
-    '  "guidelines": [{"name": "ชื่อแนวทาง/มาตรฐาน", "point": "ประเด็นที่เกี่ยวข้อง"}],',
+    '  "fiveWhys": "ทำไม 1: ... \\nทำไม 2: ... (3-5 ระดับ)",',
+    '  "contributing": "ปัจจัยเอื้อ เช่น ภาระงาน เวลา การสื่อสาร สภาพแวดล้อม",',
+    '  "timeline": "ลำดับเหตุการณ์ทีละบรรทัด",',
     '  "safetyGoal": "2P Safety Goal ที่เกี่ยวข้อง",',
+    '  "guidelines": [{"name": "ชื่อแนวทาง/มาตรฐาน", "point": "ประเด็นที่เกี่ยวข้อง"}],',
+    '  "questionsToVerify": ["คำถามที่ทีมควรตรวจสอบเพิ่ม"],',
     '  "lessons": "บทเรียนสำหรับเผยแพร่ในองค์กร 2-3 ข้อ",',
     '  "severityCheck": ""',
     '}',
@@ -1543,9 +1544,30 @@ function aiParseJson_(text, stop) {
     if (a < 0 || b <= a) throw new Error('no json');
     return JSON.parse(t.slice(a, b + 1));
   } catch (e) {
-    if (stop === 'max_tokens') throw new Error('คำตอบของ AI ยาวเกินกำหนด — เพิ่มค่า AI_MAX_TOKENS ในชีต Settings แล้วลองใหม่');
+    // คำตอบถูกตัดกลางคัน → กู้ส่วนที่สมบูรณ์ (สรุป/สาเหตุราก/มาตรการ อยู่ต้น JSON)
+    const fixed = a >= 0 ? aiRepairJson_(t.slice(a)) : null;
+    if (fixed && (fixed.summary || fixed.rootCauses || fixed.actions)) { fixed._truncated = stop === 'max_tokens'; return fixed; }
+    if (stop === 'max_tokens') throw new Error('คำตอบของ AI ยาวเกินกำหนด — กรุณากดวิเคราะห์ใหม่อีกครั้ง (หรือย่อข้อความในช่องบันทึกเพิ่มเติม)');
     throw new Error('AI ตอบกลับในรูปแบบที่อ่านไม่ได้ — กรุณากดวิเคราะห์ใหม่อีกครั้ง');
   }
+}
+
+/** ปิด JSON ที่ถูกตัด: ตัดกลับไปยังจุดที่ค่าสุดท้ายสมบูรณ์ แล้วเติมวงเล็บปิด */
+function aiRepairJson_(t) {
+  const stack = []; let inStr = false, esc = false, cut = -1, cutStack = null;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === '{' || c === '[') stack.push(c === '{' ? '}' : ']');
+    else if (c === '}' || c === ']') {
+      stack.pop();
+      if (!stack.length) { try { return JSON.parse(t.slice(0, i + 1)); } catch (e) { return null; } }
+      cut = i + 1; cutStack = stack.slice();
+    } else if (c === ',') { cut = i; cutStack = stack.slice(); }
+  }
+  if (cut < 0) return null;
+  try { return JSON.parse(t.slice(0, cut) + cutStack.reverse().join('')); } catch (e) { return null; }
 }
 
 function aiNormalize_(o, lists) {
@@ -1617,9 +1639,11 @@ function aiAnalyzeRCA(token, irNo, notes) {
   const lists = lists_();
   const ctx = aiBuildPrompt_(inc, all, s, notes);
   // ภาษาไทยใช้ token มากกว่าอังกฤษ ~2–3 เท่า → RCA ต้องการเพดานสูง (จ่ายตามที่ใช้จริง ไม่ใช่ตามเพดาน)
-  const r = callClaude_(aiSystemPrompt_(lists), ctx.prompt, s, Math.max(10000, Number(s.AI_MAX_TOKENS) || 0));
-  const out = aiNormalize_(aiParseJson_(r.text, r.stop), lists);
-  log_(user.username, 'AI_RCA', inc.irNo, r.model + ' in:' + (r.usage.input_tokens || 0) + ' out:' + (r.usage.output_tokens || 0));
+  const r = callClaude_(aiSystemPrompt_(lists), ctx.prompt, s, Math.max(16000, Number(s.AI_MAX_TOKENS) || 0));
+  const raw = aiParseJson_(r.text, r.stop);
+  const out = aiNormalize_(raw, lists);
+  out.truncated = !!raw._truncated;
+  log_(user.username, 'AI_RCA', inc.irNo, r.model + ' in:' + (r.usage.input_tokens || 0) + ' out:' + (r.usage.output_tokens || 0) + (out.truncated ? ' (ตัดท้าย)' : ''));
   out.model = r.model;
   out.sentText = ctx.prompt;
   out.similarCount = ctx.similarCount;

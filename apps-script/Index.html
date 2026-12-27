@@ -2479,6 +2479,7 @@ function renderAi(i) {
   var li = function (arr, f) { return arr.length ? arr.map(f).join('') : '<li class="hint">-</li>'; };
   var h = '<div class="ai"><div class="row"><b>🤖 ร่างจาก AI — ต้องทบทวนให้ตรงข้อเท็จจริงก่อนบันทึก</b><span class="hint right">' + esc(a.model) + ' • ' + esc(a.generatedAt) + '</span></div>' +
     '<p style="margin:8px 0">' + esc(a.summary) + '</p>' +
+    (a.truncated ? '<div class="hint" style="color:var(--warn)">คำตอบยาวจนถูกตัดท้าย — แสดงเฉพาะส่วนที่สมบูรณ์ ถ้าต้องการส่วนที่เหลือให้กดวิเคราะห์ใหม่</div>' : '') +
     (a.similarCount ? '<div class="hint">พบเหตุการณ์ประเภทเดียวกันในแผนกที่เกี่ยวข้อง ' + a.similarCount + ' ครั้งในช่วงที่ผ่านมา (ส่งให้ AI ประกอบแล้ว)</div>' : '') +
     (a.severityCheck ? '<div class="msg warn">⚖️ ข้อสังเกตระดับความรุนแรง: ' + esc(a.severityCheck) + '</div>' : '') +
     '<h4>สาเหตุรากที่เป็นไปได้</h4><ol>' + li(a.rootCauses, function (r) { return '<li><b>' + esc(r.cause) + '</b>' + (r.rationale ? '<div class="hint">' + esc(r.rationale) + '</div>' : '') + '</li>'; }) + '</ol>' +
