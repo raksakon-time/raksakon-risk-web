@@ -519,6 +519,12 @@ nav#nav button{position:relative}
 @media(min-width:700px){#hc{align-items:center}#hc .box{border-radius:20px}}
 #hc h3{margin:0 0 6px;font-family:'Kanit',sans-serif}#hc p{margin:0 0 16px;color:var(--ink2)}
 /* 13 Undo toast */
+.capaf .box>.row:last-child{position:sticky;bottom:-28px;background:#fff;margin:16px -18px -28px!important;padding:12px 18px 20px;border-top:1px solid var(--line);z-index:2}
+@media(min-width:900px){.capaf .box>.row:last-child{bottom:-24px;margin:16px -24px -24px!important;padding:12px 24px 18px}}
+tr.aipick td{background:#FFF6E0}
+tr.aiadded td{background:#EEF9F3}
+.btn.added{background:var(--okbg)!important;color:var(--ok)!important;opacity:1!important;cursor:default;flex-direction:column;line-height:1.2}
+.btn.added small{font-size:11px;font-weight:500}
 #utoast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:70;background:#1F2A4D;color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25);width:max-content;max-width:calc(100% - 24px);animation:ux-up .2s}
 #utoast button{background:transparent;border:0;color:#FFB4B6;font-family:'Kanit',sans-serif;font-weight:600;font-size:15px;cursor:pointer;padding:6px 10px;border-radius:8px}
 #utoast .bar{position:absolute;left:12px;right:12px;bottom:4px;height:2px;background:rgba(255,255,255,.25);border-radius:2px;overflow:hidden}
@@ -2487,8 +2493,9 @@ function renderAi(i) {
     '<h4>คำถามที่ทีมควรตรวจสอบเพิ่มที่หน้างาน</h4><ul>' + li(a.questionsToVerify, function (q) { return '<li>' + esc(q) + '</li>'; }) + '</ul>' +
     '<h4>มาตรการที่เสนอ (เรียงจากมาตรการระดับระบบ)</h4><div class="tbl" style="max-height:none"><table><tr><th>มาตรการ</th><th>ระดับ</th><th>แผนก</th><th></th></tr>' +
     a.actions.map(function (x, k) {
-      return '<tr><td>' + esc(x.action) + (x.rationale ? '<div class="hint">' + esc(x.rationale) + '</div>' : '') + '</td><td>' + esc((x.strength || '').split(' ')[0]) +
-        '<div class="hint">' + esc(x.actionType) + '</div></td><td>' + esc(x.ownerDept || '-') + '</td><td><button class="btn sm sec" data-aiact="' + k + '">+ เพิ่มเป็น CAPA</button></td></tr>';
+      var done = aiActDone(x);
+      return '<tr' + (done ? ' class="aiadded"' : '') + '><td>' + esc(x.action) + (x.rationale ? '<div class="hint">' + esc(x.rationale) + '</div>' : '') + '</td><td>' + esc((x.strength || '').split(' ')[0]) +
+        '<div class="hint">' + esc(x.actionType) + '</div></td><td>' + esc(x.ownerDept || '-') + '</td><td>' + aiActBtn(k, done) + '</td></tr>';
     }).join('') + '</table></div>' +
     '<h4>แนวทาง/มาตรฐานที่เกี่ยวข้อง</h4><ul>' + li(a.guidelines, function (g) { return '<li><b>' + esc(g.name) + '</b>' + (g.point ? ' — ' + esc(g.point) : '') + '</li>'; }) + '</ul>' +
     (a.safetyGoal ? '<div class="hint">2P Safety Goal: ' + esc(a.safetyGoal) + '</div>' : '') +
@@ -2498,11 +2505,32 @@ function renderAi(i) {
   $('#btnAiApply').onclick = function () { applyAi(i); };
   $$('button[data-aiact]', box).forEach(function (btn) {
     btn.onclick = function () {
-      var x = a.actions[+btn.dataset.aiact];
+      if (btn.classList.contains('added')) return;
+      var x = a.actions[+btn.dataset.aiact], tr = btn.closest('tr');
+      if (tr) tr.classList.add('aipick');
       capaForm({ irNo: i.irNo, action: x.action, actionType: x.actionType, strength: x.strength, ownerDept: x.ownerDept,
-        evidence: '', effectiveness: 'รอประเมิน' }, function () { refreshActs(i.irNo); btn.textContent = '✓ เพิ่มแล้ว'; btn.disabled = true; });
+        evidence: '', effectiveness: 'รอประเมิน' }, function (rec) {
+        x.added = rec.actionId || true;
+        if (tr) { tr.classList.remove('aipick'); tr.classList.add('aiadded'); }
+        btn.outerHTML = aiActBtn(btn.dataset.aiact, x.added);
+        showToast('เพิ่มเป็น CAPA แล้ว' + (rec.actionId ? ' (' + rec.actionId + ')' : ''), x.action.slice(0, 90));
+        refreshActs(i.irNo);
+      });
+      // ปิดฟอร์มโดยไม่บันทึก → เอาไฮไลต์ออก
+      var mo = new MutationObserver(function () { if (!document.querySelector('.modal.capaf')) { if (tr) tr.classList.remove('aipick'); mo.disconnect(); } });
+      mo.observe(document.body, { childList: true });
     };
   });
+}
+function aiActKey(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
+function aiActDone(x) {
+  if (x.added) return x.added;
+  var k = aiActKey(x.action), hit = ((CUR && CUR.actions) || []).find(function (c) { return aiActKey(c.action) === k; });
+  return hit ? (hit.actionId || true) : false;
+}
+function aiActBtn(k, done) {
+  return done ? '<button class="btn sm added" data-aiact="' + k + '" disabled>✓ เพิ่มแล้ว' + (done !== true ? '<small>' + esc(done) + '</small>' : '') + '</button>'
+    : '<button class="btn sm sec" data-aiact="' + k + '">+ เพิ่มเป็น CAPA</button>';
 }
 function applyAi(i) {
   var a = AI[i.irNo];
@@ -2530,7 +2558,7 @@ function capaRow(a) {
 function capaForm(a, after) {
   a = a || {};
   var box = document.createElement('div');
-  box.className = 'modal'; box.style.zIndex = 25;
+  box.className = 'modal capaf'; box.style.zIndex = 55; // อยู่หน้า modal รายละเอียด IR (z 40)
   box.innerHTML = '<div class="box" style="max-width:640px"><div class="mhead"><h2>' + (a.actionId ? 'แก้ไขมาตรการ ' + esc(a.actionId) : 'เพิ่มมาตรการแก้ไข/ป้องกัน') + '</h2></div>' +
     '<div class="grid"><div><label>IR No.</label><input id="caIr" value="' + esc(a.irNo) + '"></div><div><label>Risk ID (ถ้าเชื่อมทะเบียนความเสี่ยง)</label><input id="caRisk" value="' + esc(a.riskId) + '"></div></div>' +
     '<label style="margin-top:12px">มาตรการ <span class="req">*</span></label><textarea id="caAct">' + esc(a.action) + '</textarea>' +
@@ -2545,12 +2573,15 @@ function capaForm(a, after) {
     '<label style="margin-top:12px">หลักฐาน/ผลการดำเนินการ</label><textarea id="caEv">' + esc(a.evidence) + '</textarea><div id="caMsg"></div>' +
     '<div class="row" style="margin-top:16px"><button class="btn" id="caSave">บันทึก</button><button class="btn ghost" id="caCancel">ยกเลิก</button></div></div>';
   document.body.appendChild(box);
+  setTimeout(function () { var f = $('#caAct', box); if (f) f.focus(); }, 50);
+  box.addEventListener('keydown', function (e) { if (e.key === 'Escape') box.remove(); });
+  box.addEventListener('click', function (e) { if (e.target === box) box.remove(); });
   $('#caCancel', box).onclick = function () { box.remove(); };
   $('#caSave', box).onclick = function () {
     var d = { actionId: a.actionId, irNo: $('#caIr', box).value, riskId: $('#caRisk', box).value, action: $('#caAct', box).value, actionType: $('#caType', box).value,
       strength: $('#caStr', box).value, ownerDept: $('#caDept', box).value, ownerName: $('#caOwner', box).value, dueDate: $('#caDue', box).value,
       status: $('#caStatus', box).value, effectiveness: $('#caEff', box).value, evidence: $('#caEv', box).value };
-    api('saveAction', TOKEN, d).then(function () { box.remove(); if (after) after(); }).catch(function (e) { msg($('#caMsg', box), 'err', esc(e.message)); });
+    api('saveAction', TOKEN, d).then(function (rec) { box.remove(); if (after) after(rec || {}); }).catch(function (e) { msg($('#caMsg', box), 'err', esc(e.message)); });
   };
 }
 var CAPA = [];
