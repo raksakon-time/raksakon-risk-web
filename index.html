@@ -639,9 +639,31 @@ nav#nav .bnp{display:flex;align-items:center;justify-content:center;width:48px;h
   main{margin-top:-70px;padding:28px 32px 40px;border-radius:2rem 2rem 0 0;min-height:calc(100vh - 140px)}
 }
 @media print{.hdr{background:none!important}main{box-shadow:none!important;margin:0!important;border-radius:0!important;min-height:0!important}}
+
+/* ===== Hero หน้าแรก (ภาพโรงพยาบาล) ===== */
+.hero{display:none}
+body.home .hdr{background:linear-gradient(180deg,rgba(20,30,64,.30) 0%,rgba(30,44,92,.52) 38%,rgba(37,53,108,.90) 78%,#2A3C76 100%),url(https://raksakon-time.github.io/raksakon-risk-web/hero-m.jpg) center 35%/cover no-repeat;padding-bottom:104px}
+body.home .hdr:before,body.home .hdr:after{display:none}
+body.home .pg{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.home .hero{display:block;position:relative;z-index:1;padding:40px 0 4px;max-width:640px;animation:heroIn .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes heroIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.hero-eye{display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:12.5px;color:#fff;border:1px solid rgba(255,255,255,.22)}
+.hero-h{margin:14px 0 8px;font-family:'Kanit',sans-serif;font-weight:600;font-size:30px;line-height:1.25;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+.hero-p{margin:0;color:rgba(255,255,255,.9);font-size:15.5px;line-height:1.6;max-width:540px}
+.hero-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.hbtn{display:inline-flex;align-items:center;gap:8px;height:50px;padding:0 22px;border-radius:16px;border:0;cursor:pointer;font-family:'Kanit',sans-serif;font-size:16px;font-weight:500;background:#fff;color:var(--navy);box-shadow:0 10px 24px rgba(0,0,0,.18);transition:transform .12s,filter .2s}
+.hbtn:hover{filter:brightness(.97)}.hbtn:active{transform:scale(.97)}
+.hbtn .i{width:20px;height:20px}
+.hbtn.ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hero-tags{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:16px;font-size:13px;color:rgba(255,255,255,.85)}
+@media(max-width:420px){.hero-h{font-size:26px}.hbtn{flex:1;justify-content:center;padding:0 14px}}
+@media(min-width:700px){body.home .hdr{background-image:linear-gradient(90deg,rgba(20,30,64,.92) 0%,rgba(30,44,92,.78) 40%,rgba(37,53,108,.35) 75%,rgba(37,53,108,.25) 100%),linear-gradient(180deg,transparent 70%,#2A3C76 100%),url(https://raksakon-time.github.io/raksakon-risk-web/hero.jpg);background-position:center 40%;background-size:cover}
+  .hero-h{font-size:38px}body.home .hero{padding-top:56px}body.home .hdr{padding-bottom:120px}}
+@media(min-width:1100px){body.home .hdr{padding:26px 40px 130px}.hero-h{font-size:42px}}
+@media(prefers-reduced-motion:reduce){body.home .hero{animation:none}}
 </style>
 </head>
-<body>
+<body class="home">
 <header class="hdr"><div class="in">
   <div class="brand">
     <div class="logo lg-sym" role="img" aria-label="โลโก้โรงพยาบาลรักษ์สกล"></div>
@@ -649,6 +671,17 @@ nav#nav .bnp{display:flex;align-items:center;justify-content:center;width:48px;h
     <div class="who hidden" id="whoBox"></div>
   </div>
   <div class="pg"><h1 id="pgTitle">รายงานอุบัติการณ์</h1><p id="pgSub">รายงานเพื่อเรียนรู้ ไม่กล่าวโทษ (No blame)</p></div>
+  <div class="hero" id="hero">
+    <span class="hero-eye">Patient Safety • มาตรฐาน HA</span>
+    <h2 class="hero-h">ร่วมสร้างความปลอดภัย<br>ให้ผู้ป่วยและบุคลากร</h2>
+    <p class="hero-p">พบเหตุการณ์ไม่พึงประสงค์หรือเกือบพลาด แจ้งได้ทันที เพื่อเรียนรู้และพัฒนาระบบร่วมกัน — ไม่กล่าวโทษ และไม่ต้องระบุตัวตน</p>
+    <div class="hero-cta">
+      <button type="button" class="hbtn" id="heroGo"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15h6"/></svg>แจ้งรายงานเลย</button>
+      <button type="button" class="hbtn ghost" id="heroTrack"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>ติดตามรายงาน</button>
+    </div>
+    <div class="hero-tags"><span>✓ ไม่กล่าวโทษ (No blame)</span><span>✓ ไม่ระบุตัวตนได้</span><span>✓ ใช้เวลาประมาณ 3 นาที</span></div>
+  </div>
+
 </div></header>
 
 <nav id="nav">
@@ -1005,6 +1038,7 @@ function goPage(p) {
   $$('#nav button').forEach(function (x) { x.classList.toggle('on', x.dataset.p === p); });
   ['report', 'list', 'track', 'dash', 'manage', 'print'].forEach(function (k) { $('#p-' + k).classList.toggle('hidden', k !== p); });
   $('#pgTitle').textContent = PAGES[p][0]; $('#pgSub').textContent = PAGES[p][1];
+  document.body.classList.toggle('home', p === 'report');
   window.scrollTo(0, 0);
   if (p === 'dash') loadDash();
   if (p === 'manage') showManage();
@@ -2932,6 +2966,10 @@ function openPub(ir) {
     e.preventDefault(); e.stopPropagation(); mini(false);
   }, true);
 })();
+
+/* ---------- Hero หน้าแรก ---------- */
+$('#heroGo').onclick = function () { var f = $('#fReport'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { var x = f.querySelector('input,select,textarea'); if (x) x.focus({ preventScroll: true }); }, 450); } };
+$('#heroTrack').onclick = function () { goPage('track'); };
 </script>
 </body>
 </html>
