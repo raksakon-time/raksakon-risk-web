@@ -661,6 +661,11 @@ body.home .hero{display:block;position:relative;z-index:1;padding:40px 0 4px;max
   .hero-h{font-size:38px}body.home .hero{padding-top:56px}body.home .hdr{padding-bottom:120px}}
 @media(min-width:1100px){body.home .hdr{padding:26px 40px 130px}.hero-h{font-size:42px}}
 @media(prefers-reduced-motion:reduce){body.home .hero{animation:none}}
+
+/* iOS Safari: ช่องวันที่/เวลามีความกว้างขั้นต่ำของตัวเอง ทำให้ล้นกรอบ → บังคับให้พอดีช่อง */
+input[type=date],input[type=time],input[type=datetime-local],input[type=month]{display:block;width:100%;max-width:100%;min-width:0;-webkit-appearance:none;appearance:none;text-align:left;background-color:#fff}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value,input[type=datetime-local]::-webkit-date-and-time-value{text-align:left;margin:0}
+.grid>*{min-width:0}
 </style>
 </head>
 <body class="home">
