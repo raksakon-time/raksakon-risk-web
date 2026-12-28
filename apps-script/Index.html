@@ -4,7 +4,7 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Noto+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style id="pageStyle">@page{size:A4 landscape;margin:12mm 10mm}</style>
 <style>
 /* ===== Design tokens (ตามภาพอ้างอิง) ===== */
@@ -16,8 +16,8 @@
   --r:20px; --sh:0 10px 30px rgba(42,60,118,.08); --sh2:0 4px 14px rgba(42,60,118,.06);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Sarabun',sans-serif;font-size:16.5px;font-weight:400;line-height:1.5}
-/* หัวข้อ/ปุ่ม/ป้าย = Kanit • เนื้อหา/ฟอร์ม = Sarabun */
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans Thai Looped',sans-serif;font-size:16.5px;font-weight:400;line-height:1.5}
+/* หัวข้อ/ปุ่ม/ป้าย = Kanit • เนื้อหา/ฟอร์ม = Noto Sans Thai Looped */
 .brand .t1,.pg h1,.card h2,.card h3,.secH h2,.secH .no,.mhead h2,.btn,nav#nav button,.seg button,.badge,.pill,.li .t,.stat .n,.kend .kv2,
 .tk-top h3,.tk-bot .big,.conf h3,.kno,.dot,.legend b,details.filters summary,th,.rtype b,.ai h4,.paper h1{font-family:'Kanit',sans-serif}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -204,7 +204,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#F4F6FB}
 .rtype.on{border-color:var(--navy);background:#F3F5FB}.rtype.on .ri{background:var(--navy);color:#fff}
 .rpbar{position:sticky;top:8px;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 @media(min-width:900px){.rpbar{top:76px}}
-.paper{background:#fff;border-radius:var(--r);padding:28px;box-shadow:var(--sh);font-family:'Sarabun',sans-serif;font-size:15.5px;color:#111}
+.paper{background:#fff;border-radius:var(--r);padding:28px;box-shadow:var(--sh);font-family:'Noto Sans Thai Looped',sans-serif;font-size:15.5px;color:#111}
 .doc-head{display:flex;gap:16px;align-items:flex-start;border-bottom:2px solid var(--navy);padding-bottom:10px;margin-bottom:14px}
 .doc-head .hh{font-size:15px;color:#444}.paper h1{margin:2px 0;font-size:21px;color:var(--navy)}
 .doc-head .dr{margin-left:auto;text-align:right;font-size:13.5px;color:#555;white-space:nowrap}
@@ -219,7 +219,7 @@ table.rt th{background:#E8EDF8;color:#1F2A4D;font-weight:600}
 table.rt tfoot td{background:#F3F6F6;font-weight:700}
 table.rt.num td:not(:first-child),table.rt.num th:not(:first-child){text-align:right}
 table.rt td.z{color:#B8BECF}
-table.kvt th{width:200px;background:#F3F6F6;font-weight:600;font-family:'Sarabun',sans-serif}
+table.kvt th{width:200px;background:#F3F6F6;font-weight:600;font-family:'Noto Sans Thai Looped',sans-serif}
 table.kvt td{white-space:pre-wrap}
 .signs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:28px 0 8px;text-align:center;font-size:14.5px}
 .signs div{line-height:2.1}
@@ -365,7 +365,7 @@ tr.off td{opacity:.5}
 /* ===== รอบ 2: วิเคราะห์ ===== */
 .anagrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px;margin-top:14px}
 .anagrid .card{margin:0}
-.lsvg{width:100%;height:auto;display:block;font-family:'Sarabun',sans-serif}
+.lsvg{width:100%;height:auto;display:block;font-family:'Noto Sans Thai Looped',sans-serif}
 .lsvg text{font-size:11px;fill:#5B6B70}
 .lleg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--ink2);margin:4px 0 6px}.lleg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .lleg i.dash{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)!important;height:2px}
@@ -387,7 +387,7 @@ table.cens td{padding:4px 6px}
 .qexp{margin-top:8px;font-size:14px;color:var(--ink2)}
 .ritem{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--soft);flex-wrap:wrap}
 .ritem .rt{flex:1;min-width:200px}.ritem .rbs{display:flex;gap:4px;flex:none}
-.rb{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;font-family:'Sarabun',sans-serif}
+.rb{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;font-family:'Noto Sans Thai Looped',sans-serif}
 .rb.on.pass{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:600}.rb.on.fail{background:var(--badbg);border-color:var(--bad);color:var(--bad);font-weight:600}.rb.on.na{background:var(--soft);font-weight:600}
 .ritem input.rn{width:100%;margin-top:6px}
 .rgrp{font-family:'Kanit',sans-serif;font-weight:600;color:var(--navy2);margin:14px 0 2px;font-size:15px}
@@ -2221,7 +2221,7 @@ function donut(parts, center, label) {
 }
 function topN(obj, n) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n || 99); }
 function drawCharts(d) {
-  var base = { fontName: 'Sarabun', fontSize: 13, legend: { position: 'top', textStyle: { color: '#34474C' } }, chartArea: { left: 40, right: 10, top: 40, bottom: 36 }, height: 280,
+  var base = { fontName: 'Noto Sans Thai Looped', fontSize: 13, legend: { position: 'top', textStyle: { color: '#34474C' } }, chartArea: { left: 40, right: 10, top: 40, bottom: 36 }, height: 280,
     hAxis: { textStyle: { color: '#5B6B70' } }, vAxis: { textStyle: { color: '#5B6B70' }, gridlines: { color: '#EEF2F3' }, baselineColor: '#E3E8EA' }, bar: { groupWidth: '58%' } };
   var t = [['เดือน', 'คลินิก', 'ทั่วไป']]; MONTHS.forEach(function (m, i) { t.push([m, d.monthlyGroup['คลินิก'][i], d.monthlyGroup['ทั่วไป'][i]]); });
   new google.visualization.ColumnChart($('#chMonth')).draw(google.visualization.arrayToDataTable(t), Object.assign({}, base, { isStacked: true, colors: ['#2A3C76', '#FE696E'] }));
